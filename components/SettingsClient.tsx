@@ -361,9 +361,13 @@ export default function SettingsClient() {
               <MethodField />
             </section>
             <section className="set-card">
-              <h2>القرآن والأذان</h2>
+              <h2>القرآن</h2>
               <ReciterField />
               <PageColourField />
+            </section>
+            {/* its own card: together they passed the 1000px a blurred layer may be */}
+            <section className="set-card">
+              <h2>الأذان</h2>
               <AdhanField />
             </section>
             <section className="set-card">
