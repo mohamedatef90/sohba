@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { ADHAN_LIMIT, ADHAN_VOICES, DEFAULT_PREFS, getAdhanPrefs, primeChime, setAdhanPrefs, voiceById, type AdhanPrefs } from '@/lib/adhan';
+import { ADHAN_CHOICES, ADHAN_LIMIT, DEFAULT_PREFS, getAdhanPrefs, primeChime, setAdhanPrefs, voiceById, type AdhanPrefs } from '@/lib/adhan';
 import { useLive } from './live';
 
 const OFFSETS = [0, 5, 10, 15];
@@ -34,21 +34,12 @@ export default function AdhanCard({ variant }: { variant: 'desk' | 'mob' }) {
     }
   };
 
-  const preview = () => {
-    if (live.adhanOn) {
-      live.stopAdhan();
-      return;
-    }
-    primeChime();
-    live.playAdhan(prefs.voice);
-  };
-
   return (
     <section className={`adhan-card is-${variant}`} aria-label="الأذان">
       <div className="adhan-head">
         <div>
           <h2>الأذان</h2>
-          <p>{prefs.on ? `بيشتغل على ${voiceById(prefs.voice).name}` : 'مقفول — مفيش صوت هيطلع'}</p>
+          <p>{prefs.on ? `بيشتغل على ${voiceById(prefs.voice).name}، وفي الفجر ${voiceById(prefs.fajr).name}` : 'مقفول — مفيش صوت هيطلع'}</p>
         </div>
         {prefs.on ? (
           <button
@@ -68,34 +59,52 @@ export default function AdhanCard({ variant }: { variant: 'desk' | 'mob' }) {
         )}
       </div>
 
-      <div className="adhan-block">
-        <div className="adhan-block-head">
-          <span className="adhan-label">المؤذن</span>
-          <button
-            className={`adhan-btn is-small${live.adhanLoading ? ' is-busy' : ''}`}
-            type="button"
-            onClick={preview}
-            disabled={live.adhanLoading}
-            aria-busy={live.adhanLoading}
-          >
-            {live.adhanLoading ? 'بيحمّل…' : live.adhanOn ? 'إيقاف الصوت' : 'جرّب الصوت'}
-          </button>
-        </div>
-        <div className="adhan-voices">
-          {ADHAN_VOICES.map((v) => (
-            <button
-              key={v.id}
-              type="button"
-              className={`adhan-voice${prefs.voice === v.id ? ' is-on' : ''}`}
-              aria-pressed={prefs.voice === v.id}
-              onClick={() => setPrefs(setAdhanPrefs({ voice: v.id }))}
-            >
-              <b>{v.name}</b>
-              <span>{v.note}</span>
-            </button>
-          ))}
-        </div>
-      </div>
+      {ADHAN_CHOICES.map(({ key, label, voices }) => {
+        const sounding = live.adhanOn && voices.some((v) => v.id === live.adhanVoice);
+        const busy = sounding && live.adhanLoading;
+        return (
+          <div key={key} className="adhan-block">
+            <div className="adhan-block-head">
+              <span className="adhan-label">{label}</span>
+              <button
+                className={`adhan-btn is-small${busy ? ' is-busy' : ''}`}
+                type="button"
+                onClick={() => {
+                  if (sounding) return live.stopAdhan();
+                  primeChime();
+                  live.playAdhan(prefs[key]);
+                }}
+                disabled={busy}
+                aria-busy={busy}
+                aria-label={sounding ? undefined : `جرّب الصوت: ${label}`}
+              >
+                {busy ? 'بيحمّل…' : sounding ? 'إيقاف الصوت' : 'جرّب الصوت'}
+              </button>
+            </div>
+            {variant === 'mob' ? (
+              // one line each on a phone: six rows of names would bury the card
+              <select className="set-select" value={prefs[key]} aria-label={`مؤذن ${label}`} onChange={(e) => setPrefs(setAdhanPrefs({ [key]: e.target.value }))}>
+                {voices.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+              </select>
+            ) : (
+              <div className="adhan-voices">
+                {voices.map((v) => (
+                  <button
+                    key={v.id}
+                    type="button"
+                    className={`adhan-voice${prefs[key] === v.id ? ' is-on' : ''}`}
+                    aria-pressed={prefs[key] === v.id}
+                    onClick={() => setPrefs(setAdhanPrefs({ [key]: v.id }))}
+                  >
+                    <b>{v.name}</b>
+                    <span>{v.note}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })}
 
       <div className="adhan-block">
         <span className="adhan-label">تنبيه قبل الأذان</span>

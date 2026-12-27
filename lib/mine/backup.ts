@@ -2,7 +2,7 @@
 // checked field by field, and only what passed is ever written. nothing in it is
 // run or read as markup.
 import { RECITERS } from '@/components/live';
-import { ADHAN_VOICES } from '@/lib/adhan';
+import { ADHAN_VOICES, FAJR_VOICES } from '@/lib/adhan';
 import { OWED_KEY, parseOwed } from '@/lib/calc/owed';
 import { PAGE_COLOURS, PAGE_COLOUR_KEY } from '@/lib/pageColour';
 import { DHIKR_KEY, checkDhikr, dhikrUsed, mergeDhikr } from '@/lib/dhikr';
@@ -103,7 +103,9 @@ export const EXISTING: Record<string, (raw: string) => string | null> = {
   'sohba.adhan': (raw) => {
     const v = obj(json(raw));
     if (typeof v.on !== 'boolean' || !ADHAN_VOICES.some((x) => x.id === v.voice) || ![0, 5, 10, 15].includes(v.offset as number)) return null;
-    return JSON.stringify({ on: v.on, voice: v.voice, offset: v.offset });
+    // optional: a backup from before the fajr choice has none, and an unknown one is left out
+    const fajr = FAJR_VOICES.some((x) => x.id === v.fajr) ? v.fajr : undefined;
+    return JSON.stringify({ on: v.on, voice: v.voice, fajr, offset: v.offset });
   },
   // days to make up: merge keeps the device's own number, as for any other key
   [OWED_KEY]: (raw) => (/^\d{1,4}$/.test(raw) ? String(parseOwed(raw)) : null),

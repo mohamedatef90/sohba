@@ -1,12 +1,12 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { clock, dueAdhanEvents } from '@/lib/prayer';
+import { clock, dueAdhanEvents, type PrayerKey } from '@/lib/prayer';
 import { loadPlace } from '@/lib/place';
 import { loadPrefs } from '@/lib/prefs';
-import { alreadyFired, chime, getAdhanPrefs, markFired, notify, voiceById, type AdhanPrefs } from '@/lib/adhan';
+import { alreadyFired, chime, getAdhanPrefs, markFired, notify, voiceFor, type AdhanPrefs } from '@/lib/adhan';
 import { useLive } from './live';
 
-type Banner = { title: string; body: string; kind: 'remind' | 'adhan'; blocked?: boolean };
+type Banner = { prayer: PrayerKey; title: string; body: string; kind: 'remind' | 'adhan'; blocked?: boolean };
 
 // watches the clock and sounds the reminder and the adhan while the app is open
 export default function AdhanWatcher() {
@@ -45,31 +45,31 @@ export default function AdhanWatcher() {
 
   useEffect(() => {
     if (!now || !prefs.on) return;
-    const voice = voiceById(prefs.voice);
     const fired = (dayKey: string, what: string) => sounded.current.has(`${dayKey} ${what}`) || alreadyFired(dayKey, what);
     for (const e of dueAdhanEvents(now, prefs.offset, fired)) {
       sounded.current.add(`${e.dayKey} ${e.what}`);
       const c = clock(e.at);
+      const voice = voiceFor(e.key, prefs);
       markFired(e.dayKey, e.what);
       if (e.kind === 'remind') {
         chime();
         const title = `أذان ${e.name} بعد ${prefs.offset} دقيقة`;
         const line = `${c.time} ${c.mer} · ${voice.name}`;
-        setBanner({ title, body: `${line} · التنبيه جوه الصفحة`, kind: 'remind' });
+        setBanner({ prayer: e.key, title, body: `${line} · التنبيه جوه الصفحة`, kind: 'remind' });
         void notify(title, `الميعاد ${c.time} ${c.mer}`).then((sent) => {
           if (sent) setBanner((b) => (b?.title === title ? { ...b, body: `${line} · وصلك إشعار` } : b));
         });
       } else {
         void notify(`أذان ${e.name}`, `${voice.name} · ${c.time} ${c.mer}`);
-        live.playAdhan(prefs.voice);
-        setBanner({ title: `أذان ${e.name}`, body: `${voice.name} · ${c.time} ${c.mer}`, kind: 'adhan' });
+        live.playAdhan(voice.id);
+        setBanner({ prayer: e.key, title: `أذان ${e.name}`, body: `${voice.name} · ${c.time} ${c.mer}`, kind: 'adhan' });
       }
     }
   }, [now, prefs, live]);
 
   if (!banner) return null;
   const startAdhan = () => {
-    live.playAdhan(prefs.voice);
+    live.playAdhan(voiceFor(banner.prayer, prefs).id);
     setBanner((b) => (b ? { ...b, blocked: false } : b));
   };
   return (

@@ -1,13 +1,13 @@
 {
- "source": "archive.org — الأسماء مأخوذة من عنوان العنصر نفسه، والتشغيل اتأكد (مدة + فك ترميز)",
- "checked": "2026-12-19",
+ "source": "archive.org — الأسماء مأخوذة من عنوان العنصر نفسه، والتشغيل اتأكد (مدة + فك ترميز). voices للصلوات الأربعة، fajr لأذان الفجر (فيه «الصلاة خير من النوم»)",
+ "checked": "2026-12-27",
  "voices": [
   {
    "id": "afasy",
    "name": "مشاري راشد العفاسي",
    "note": "أذان · تسجيل على archive.org",
-   "url": "https://archive.org/download/AdhanMisharyRashid/Adhan%20Mishary%20Rashid.mp3",
-   "sec": 182
+   "url": "https://archive.org/download/Afasy_Adhan_uP_bY_mUSLEm/adhan-2.mp3",
+   "sec": 192
   },
   {
    "id": "surayhi",
@@ -22,6 +22,29 @@
    "note": "أذان العشاء · تسجيل ٢٠١٣",
    "url": "https://archive.org/download/3913MakkahIshaAdhanSheikhNayf/3-9-13%20Makkah%20Isha%20Adhan%20Sheikh%20Nayf.mp3",
    "sec": 224
+  }
+ ],
+ "fajr": [
+  {
+   "id": "afasy-fajr",
+   "name": "مشاري راشد العفاسي",
+   "note": "أذان الفجر · تسجيل على archive.org",
+   "url": "https://archive.org/download/Afasy_Adhan_uP_bY_mUSLEm/adhan-7.mp3",
+   "sec": 229
+  },
+  {
+   "id": "mullah-fajr",
+   "name": "الشيخ علي ملا · الحرم المكي",
+   "note": "أذان الفجر · تسجيل ٢٠١٣",
+   "url": "https://archive.org/download/MakkahFajrAdhan6913SheikhAliMullah/Makkah%20Fajr%20Adhan%206-9-13%20Sheikh%20Ali%20Mullah.mp3",
+   "sec": 243
+  },
+  {
+   "id": "sunbul-fajr",
+   "name": "الشيخ سنبل · المسجد النبوي",
+   "note": "أذان الفجر · تسجيل ٢٠١٣",
+   "url": "https://archive.org/download/31813MadinahFajrAdhanSheikhSunbul/31-8-13%20Madinah%20Fajr%20Adhan%20Sheikh%20Sunbul.mp3",
+   "sec": 304
   }
  ]
 }
