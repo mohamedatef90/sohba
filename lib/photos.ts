@@ -449,6 +449,13 @@ function tokens(p: Photo): Record<string, string> {
 
 const MEDIA: Record<PhotoSet, string> = { phone: '(max-width: 1024px)', wide: 'not all and (max-width: 1024px)' };
 
+/** a flat colour as the saturating glass sees it (--glass-sat in theme.css) */
+export function saturated(hex: string, amount = 1.5): string {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const luma = 0.213 * r + 0.715 * g + 0.072 * b;
+  return `rgb(${[r, g, b].map((c) => Math.min(255, Math.max(0, Math.round(luma + amount * (c - luma))))).join(', ')})`;
+}
+
 // one flat colour in place of everything the skin lays behind the page: its
 // photo, its scrim, the grain and the installed app's shade at the top. the
 // skin's own ink, accent and glass are left alone
@@ -462,6 +469,11 @@ function solidCss(s: Solid, set: PhotoSet): string {
     `${on}[data-route="/quran"]{background:${s.colour}}`,
     `${on} .app-atmo{background:${s.colour}}`,
     `${on} .app-grain{display:none}`,
+    // the long surfaces are solid (theme.css), which over one flat colour reads as
+    // another shade: each takes the paint of the glass beside it, still unblurred
+    `${on} .grp-box.is-long{background:var(--glass-bg)}`,
+    `${on} .mock-part.is-long{background-color:${saturated(s.colour)};background-image:var(--glass-noise),var(--glass-bg);background-size:80px 80px,auto;background-repeat:repeat,no-repeat}`,
+    `${on} .set-card:has(.ph-panel),${on} .desk-week:has(button.desk-wrow){background:var(--th-card-bg)}`,
     // only the day skin shades the top; the stuck bar reads the same token
     s.mode === 'day' && set === 'phone' ? `${on} .app-mobile .mock-body{--top-fade:none}` : '',
     `}`,

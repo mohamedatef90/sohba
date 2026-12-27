@@ -121,6 +121,8 @@ type LiveApi = {
   setVideoWin: (v: boolean) => void;
   adhanOn: boolean;
   adhanName: string;
+  /** the id of the adhan last started, to know which list it came from */
+  adhanVoice: string;
   adhanLoading: boolean;
   playAdhan: (voiceId: string) => void;
   stopAdhan: () => void;
@@ -137,6 +139,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
   const nextRef = useRef<HTMLAudioElement | null>(null);
   const [adhanOn, setAdhanOn] = useState(false);
   const [adhanName, setAdhanName] = useState('');
+  const [adhanVoice, setAdhanVoice] = useState('');
   const [adhanLoading, setAdhanLoading] = useState(false);
   const hlsRef = useRef<{ destroy: () => void } | null>(null);
   const hlsLib = useRef<unknown>(null);
@@ -341,6 +344,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
     if (!a) return;
     stop();
     setAdhanName(v.name);
+    setAdhanVoice(v.id);
     a.pause();
     a.src = v.url;
     setAdhanOn(true);
@@ -848,7 +852,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <Ctx.Provider
-      value={{ surahEnd, clearSurahEnd: () => setSurahEnd(null), setAutoNext, playDhikr, videoWin, setVideoWin, channels: CHANNELS, now, channel, channelId, playing, status, recit, reciter, setReciter, elapsed, total, rate, rateUp: () => stepRate(1), rateDown: () => stepRate(-1), playAyah, playPage, setEndGate, pageStop, clearPageStop, playSurah, play, playRadio, toggle, togglePlay, pause, stop, adhanOn, adhanName, adhanLoading, playAdhan, stopAdhan, unlockAdhan }}
+      value={{ surahEnd, clearSurahEnd: () => setSurahEnd(null), setAutoNext, playDhikr, videoWin, setVideoWin, channels: CHANNELS, now, channel, channelId, playing, status, recit, reciter, setReciter, elapsed, total, rate, rateUp: () => stepRate(1), rateDown: () => stepRate(-1), playAyah, playPage, setEndGate, pageStop, clearPageStop, playSurah, play, playRadio, toggle, togglePlay, pause, stop, adhanOn, adhanName, adhanVoice, adhanLoading, playAdhan, stopAdhan, unlockAdhan }}
     >
       {/* the video element stays mounted even while its window is closed: a
           stream must not be lost because the picture was put away */}

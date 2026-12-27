@@ -189,6 +189,7 @@ export const WORSHIP = { keep: { ...MINE, 'sohba.mine.tracking': kept({
   week: { fasting: [1, 4] },
 }) } };
 add('home-worship', '', [], WORSHIP);
+add('home-worship-open', '', [tap('ROOT .ib-home-head')], WORSHIP);
 add('tracking-full', 'tracking', [], WORSHIP);
 add('tracking-choose', 'tracking', [press('اختار ورتّب')], WORSHIP);
 add('tracking-weekdays', 'tracking', [press('اختار ورتّب'), tap('ROOT [aria-label=\"أيام الورد\"]')], WORSHIP);

@@ -50,8 +50,8 @@ function HomeDesk({ ticker }: { ticker: TickerItem[] }) {
           <SkyPrayerCard now={now} />
           <PrayerStrip now={now} />
           <NowCards now={now} />
-          <WorshipCard />
           <QuickGrid />
+          <WorshipCard />
           <WirdCard variant="desk" />
         </div>
         <div className="desk-b-col desk-b-col-side">
@@ -80,8 +80,8 @@ function HomeMobile({ ticker }: { ticker: TickerItem[] }) {
       <SkyPrayerCard now={now} />
       <PrayerStrip now={now} />
       <NowCards now={now} />
-      <WorshipCard />
       <QuickGrid />
+      <WorshipCard />
       <WirdCard variant="mobile" />
       <ContinueReading />
       <LiveCard variant="mobile" />

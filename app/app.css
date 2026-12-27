@@ -114,6 +114,10 @@ a { color: inherit; }
   border: 1px solid rgba(255, 255, 255, 0.06);
 }
 .stub h2 { margin: 0; font-size: calc(18px * var(--type-scale)); font-weight: 600; }
+/* the 404 page: one card in the middle of the chosen background */
+.nf { box-sizing: border-box; display: grid; place-items: center; min-height: 100dvh; padding: 20px; color: rgba(var(--t-ink), var(--flat, 1)); }
+.nf .stub { box-sizing: border-box; position: relative; z-index: 1; align-items: center; width: 100%; max-width: 420px; text-align: center; }
+.nf h1 { margin: 0; font-size: calc(20px * var(--type-scale)); font-weight: 600; }
 .stub p { margin: 0; font-size: calc(14px * var(--type-scale)); line-height: 1.9; color: rgba(var(--t-ink), var(--flat, 0.82)); }
 
 /* ---------- wird: adhkar list and tasbih counter ---------- */

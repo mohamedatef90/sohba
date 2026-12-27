@@ -43,6 +43,28 @@ const tamper = (fn: (v: any) => void) => {
   return parseBackup(JSON.stringify(v));
 };
 
+describe('the adhan choices', () => {
+  const carried = (value: unknown) => {
+    storage.map.set('sohba.adhan', JSON.stringify(value));
+    const parsed = parseBackup(exported().text);
+    if (!parsed.ok) throw new Error('rejected');
+    storage = fakeStorage();
+    applyBackup(parsed.backup, 'replace', 1);
+    return JSON.parse(storage.map.get('sohba.adhan') ?? 'null');
+  };
+
+  it('carries the fajr voice', () => {
+    const kept = { on: true, voice: 'surayhi', fajr: 'sunbul-fajr', offset: 15 };
+    expect(carried(kept)).toEqual(kept);
+  });
+
+  it('takes what the live version backed up, and leaves out a fajr voice it does not know', () => {
+    const old = { on: true, voice: 'afasy', offset: 10 };
+    expect(carried(old)).toEqual(old);
+    expect(carried({ ...old, fajr: 'nayf' })).toEqual(old);
+  });
+});
+
 describe('page colour', () => {
   it('is exported and imported when it is one of the five', () => {
     for (const id of PAGE_COLOURS.map((o) => o.id)) {

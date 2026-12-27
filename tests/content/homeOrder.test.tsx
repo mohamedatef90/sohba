@@ -10,11 +10,21 @@ vi.mock('@/components/NavBar', () => ({ default: () => null }));
 vi.mock('@/components/LiveCard', () => ({ default: () => null }));
 
 describe('the home order', () => {
-  it('is hero, prayer strip, the now cards, «عبادتي», then the grid, on the phone and the wide screen', () => {
+  it('is hero, prayer strip, the now cards, the grid, «عبادتي», then the wird, on the phone and the wide screen', () => {
     for (const tree of renderToStaticMarkup(<HomeClient />).split('id="mob"')) {
-      const at = ['hero-sky', 'mock-strip', 'now-row', 'ib-home', 'class="quick"'].map((mark) => tree.indexOf(mark));
+      const at = ['hero-sky', 'mock-strip', 'now-row', 'class="quick"', 'ib-home', '-wird'].map((mark) => tree.indexOf(mark));
       expect(at.every((i) => i >= 0), String(at)).toBe(true);
       expect(at).toEqual([...at].sort((a, b) => a - b));
+    }
+  });
+
+  it('starts «عبادتي» closed: one button, the items and the full page inside what it hides', () => {
+    for (const tree of renderToStaticMarkup(<HomeClient />).split('id="mob"')) {
+      const [, id] = /class="ib-home-head" aria-expanded="false" aria-controls="([^"]+)"/.exec(tree) ?? [];
+      expect(id).toBeTruthy();
+      const body = tree.slice(tree.indexOf(`id="${id}" class="ib-home-body" hidden=""`));
+      expect(body.startsWith('id=')).toBe(true);
+      expect(body).toContain('href="/tracking');
     }
   });
 });

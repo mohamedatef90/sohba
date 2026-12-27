@@ -1,9 +1,9 @@
 'use client';
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useState } from 'react';
 import { APP } from '@/lib/config';
 import { CITIES, usePlace, setPlace } from '@/lib/place';
 import { FONT_OPTIONS, METHOD_OPTIONS, THEME_OPTIONS, TYPE_OPTIONS, useFontId, setFontId, useMethodId, setMethodId, useName, setName, useThemeId, setThemeId, useThemeAuto, setThemeAuto, useTypeId, setTypeId } from '@/lib/prefs';
-import { ADHAN_LIMIT, ADHAN_VOICES, DEFAULT_PREFS, primeChime, getAdhanPrefs, setAdhanPrefs, type AdhanPrefs } from '@/lib/adhan';
+import { ADHAN_CHOICES, ADHAN_LIMIT, DEFAULT_PREFS, primeChime, getAdhanPrefs, setAdhanPrefs, type AdhanPrefs, type AdhanVoice } from '@/lib/adhan';
 import { RECITERS, useLive } from './live';
 import Screen from './Screen';
 import NavBar from './NavBar';
@@ -111,6 +111,26 @@ function useAdhan() {
   return { prefs: prefs ?? DEFAULT_PREFS, patch, toggle };
 }
 
+/** «جرّب الصوت» for one of the two choices */
+function TryAdhan({ label, voices, chosen, className }: { label: string; voices: readonly AdhanVoice[]; chosen: string; className: string }) {
+  const { adhanOn, adhanVoice, playAdhan, stopAdhan } = useLive();
+  const sounding = adhanOn && voices.some((v) => v.id === adhanVoice);
+  return (
+    <button
+      type="button"
+      className={className}
+      aria-label={`${sounding ? 'إيقاف الصوت' : 'جرّب الصوت'}: ${label}`}
+      onClick={() => {
+        if (sounding) return stopAdhan();
+        primeChime();
+        playAdhan(chosen);
+      }}
+    >
+      {sounding ? 'إيقاف الصوت' : 'جرّب الصوت'}
+    </button>
+  );
+}
+
 function AdhanField() {
   const { prefs, patch, toggle } = useAdhan();
   return (
@@ -127,13 +147,19 @@ function AdhanField() {
           <span className="set-toggle-dot" aria-hidden="true" />
           {prefs.on ? 'مُشغَّل' : 'مُوقَف'}
         </button>
-        <select className="set-select set-select-sm" value={prefs.voice} onChange={(e) => patch({ voice: e.target.value })} aria-label="صوت المؤذن">
-          {ADHAN_VOICES.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
-        </select>
         <select className="set-select set-select-sm" value={prefs.offset} onChange={(e) => patch({ offset: Number(e.target.value) })} aria-label="التنبيه قبل الأذان">
           {[0, 5, 10, 15].map((m) => <option key={m} value={m}>{m === 0 ? 'بلا تنبيه مسبق' : `قبل الأذان بـ ${m} دقائق`}</option>)}
         </select>
       </div>
+      {ADHAN_CHOICES.map(({ key, label, voices }) => (
+        <div key={key} className="set-adhan-row">
+          <span className="set-label"><b>{label}</b></span>
+          <select className="set-select set-select-sm" value={prefs[key]} onChange={(e) => patch({ [key]: e.target.value })} aria-label={`مؤذن ${label}`}>
+            {voices.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+          </select>
+          <TryAdhan label={label} voices={voices} chosen={prefs[key]} className="set-toggle" />
+        </div>
+      ))}
     </div>
   );
 }
@@ -270,12 +296,17 @@ function PhoneFields() {
 
       <Group label="الأذان" note={ADHAN_LIMIT}>
         <Switch label="تنبيه الأذان" on={prefs.on} onToggle={toggle} />
-        <label className="grp-row">
-          <span className="grp-text"><b>المؤذن</b></span>
-          <select className="grp-select" value={prefs.voice} onChange={(e) => patch({ voice: e.target.value })}>
-            {ADHAN_VOICES.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
-          </select>
-        </label>
+        {ADHAN_CHOICES.map(({ key, label, voices }) => (
+          <Fragment key={key}>
+            <label className="grp-row">
+              <span className="grp-text"><b>{label}</b></span>
+              <select className="grp-select" value={prefs[key]} aria-label={`مؤذن ${label}`} onChange={(e) => patch({ [key]: e.target.value })}>
+                {voices.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+              </select>
+            </label>
+            <TryAdhan label={label} voices={voices} chosen={prefs[key]} className="grp-row" />
+          </Fragment>
+        ))}
         <label className="grp-row">
           <span className="grp-text"><b>التنبيه المسبق</b></span>
           <select className="grp-select" value={prefs.offset} onChange={(e) => patch({ offset: Number(e.target.value) })}>
@@ -330,9 +361,13 @@ export default function SettingsClient() {
               <MethodField />
             </section>
             <section className="set-card">
-              <h2>القرآن والأذان</h2>
+              <h2>القرآن</h2>
               <ReciterField />
               <PageColourField />
+            </section>
+            {/* its own card: together they passed the 1000px a blurred layer may be */}
+            <section className="set-card">
+              <h2>الأذان</h2>
               <AdhanField />
             </section>
             <section className="set-card">

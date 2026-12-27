@@ -1,14 +1,26 @@
 import data from '@/data/adhan.json';
 import { BASE_PATH } from '@/lib/config';
+import type { PrayerKey } from '@/lib/prayer';
 
 export type AdhanVoice = { id: string; name: string; note: string; url: string; sec: number };
+/** dhuhr, asr, maghrib and isha */
 export const ADHAN_VOICES = data.voices as AdhanVoice[];
+/** fajr only: its adhan has «الصلاة خير من النوم», so the two lists never mix */
+export const FAJR_VOICES = data.fajr as AdhanVoice[];
+
+/** the two choices, as the card and the settings list them */
+export const ADHAN_CHOICES = [
+  { key: 'voice', label: 'الأذان', voices: ADHAN_VOICES },
+  { key: 'fajr', label: 'أذان الفجر', voices: FAJR_VOICES },
+] as const;
 
 export type AdhanPrefs = {
   /** the adhan fires at prayer time */
   on: boolean;
-  /** which muezzin */
+  /** which muezzin, for every prayer but fajr */
   voice: string;
+  /** which muezzin at fajr */
+  fajr: string;
   /** minutes before the adhan for the reminder; 0 = no reminder */
   offset: number;
 };
@@ -18,7 +30,7 @@ export const ADHAN_LIMIT = 'الأذان بيشتغل بس والتطبيق مف
 
 const KEY = 'sohba.adhan';
 const FIRED = 'sohba.adhan.fired';
-export const DEFAULT_PREFS: AdhanPrefs = { on: false, voice: ADHAN_VOICES[0].id, offset: 10 };
+export const DEFAULT_PREFS: AdhanPrefs = { on: false, voice: ADHAN_VOICES[0].id, fajr: FAJR_VOICES[0].id, offset: 10 };
 
 export function getAdhanPrefs(): AdhanPrefs {
   if (typeof window === 'undefined') return DEFAULT_PREFS;
@@ -29,6 +41,7 @@ export function getAdhanPrefs(): AdhanPrefs {
     return {
       on: Boolean(p.on),
       voice: ADHAN_VOICES.some((v) => v.id === p.voice) ? String(p.voice) : DEFAULT_PREFS.voice,
+      fajr: FAJR_VOICES.some((v) => v.id === p.fajr) ? String(p.fajr) : DEFAULT_PREFS.fajr,
       offset: [0, 5, 10, 15].includes(Number(p.offset)) ? Number(p.offset) : DEFAULT_PREFS.offset,
     };
   } catch {
@@ -47,7 +60,13 @@ export function setAdhanPrefs(patch: Partial<AdhanPrefs>) {
   return next;
 }
 
-export const voiceById = (id: string) => ADHAN_VOICES.find((v) => v.id === id) ?? ADHAN_VOICES[0];
+export const voiceById = (id: string) => [...ADHAN_VOICES, ...FAJR_VOICES].find((v) => v.id === id) ?? ADHAN_VOICES[0];
+
+/** the voice a prayer sounds: the one place that picks between the two choices */
+export function voiceFor(prayer: PrayerKey, prefs: Pick<AdhanPrefs, 'voice' | 'fajr'>): AdhanVoice {
+  const [list, id] = prayer === 'fajr' ? [FAJR_VOICES, prefs.fajr] : [ADHAN_VOICES, prefs.voice];
+  return list.find((v) => v.id === id) ?? list[0];
+}
 
 /** one fire per prayer per day, so a reload does not sound the adhan again */
 export function alreadyFired(dayKey: string, what: string) {
