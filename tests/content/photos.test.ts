@@ -76,7 +76,8 @@ describe('the photo registry', () => {
   it('writes one rule per photo, behind its own breakpoint, and never touches glass', () => {
     const css = photoCss();
     for (const p of PHOTOS) expect(css).toContain(`body[data-theme="${p.mode}"][data-photo-${p.set}="${p.id}"]`);
-    expect(css).not.toMatch(/--glass|--tile/);
+    // the solid colours, written after the photos, do read the glass paint
+    expect(css.split('\n').filter((block) => block.includes('data-photo-')).join()).not.toMatch(/--glass|--tile/);
     expect(css).not.toContain('!important');
   });
 });
@@ -122,9 +123,26 @@ describe('the solid colours', () => {
         expect(css).toContain(`${on} .app-grain{display:none}`);
       }
     }
-    expect(css).not.toMatch(/url\(|gradient|--glass|--tile|--th-ink|--th-accent|!important/);
+    // glass paint is read, never set, and only by the long surfaces
+    expect(css).not.toMatch(/url\(|gradient|--(glass|tile)[\w-]*:|--th-ink|--th-accent|backdrop-filter|!important/);
+    for (const line of css.split(/(?<=\})/).filter((l) => l.includes('var(--glass'))) expect(line).toContain('.is-long{');
     // the framework's 404 page writes black on <body>: at night the app's ink wins
     expect(css).toContain('[data-solid-phone="navy"]{--th-page:#0b1226;background:#0b1226;color:rgba(var(--t-ink),var(--flat,1))}');
+  });
+
+  it('give the long surfaces the paint of the glass beside them', () => {
+    const css = photoCss([]);
+    const theme = readFileSync(fileURLToPath(new URL('../../app/theme.css', import.meta.url)), 'utf8');
+    // the flat colours below are what a 150% saturation makes of them
+    expect(theme).toContain('--glass-sat: 150%;');
+    for (const [id, sat] of [['cream', 'rgb(232, 237, 214)'], ['navy', 'rgb(8, 18, 48)']]) {
+      for (const set of ['phone', 'wide']) {
+        const on = css.split('@media').find((block) => block.includes(`data-solid-${set}="${id}"`))!;
+        expect(on).toContain('.grp-box.is-long{background:var(--glass-bg)}');
+        expect(on).toContain(`.mock-part.is-long{background-color:${sat};background-image:var(--glass-noise),var(--glass-bg);`);
+        expect(on).toContain('.desk-week:has(button.desk-wrow){background:var(--th-card-bg)}');
+      }
+    }
   });
 
   it('are set before the first paint, with the bars in the same colour', () => {
