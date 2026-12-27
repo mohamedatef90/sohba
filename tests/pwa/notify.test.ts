@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { notify } from '@/lib/adhan';
+import { BASE_PATH } from '@/lib/config';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -19,7 +20,7 @@ describe('notify', () => {
     vi.stubGlobal('Notification', androidNotification());
     vi.stubGlobal('navigator', { serviceWorker: { getRegistration: vi.fn().mockResolvedValue({ showNotification }) } });
     await expect(notify('أذان', 'دلوقتي')).resolves.toBe(true);
-    expect(showNotification).toHaveBeenCalledWith('أذان', expect.objectContaining({ body: 'دلوقتي', icon: '/sohba/icons/icon-192.png', tag: 'sohba-adhan' }));
+    expect(showNotification).toHaveBeenCalledWith('أذان', expect.objectContaining({ body: 'دلوقتي', icon: `${BASE_PATH}/icons/icon-192.png`, tag: 'sohba-adhan' }));
   });
 
   it('falls back to the constructor without a registration', async () => {

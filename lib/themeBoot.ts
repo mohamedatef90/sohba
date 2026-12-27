@@ -12,6 +12,7 @@
 import { BASE_PATH } from '@/lib/config';
 import { PHOTOS, PHOTOS_KEY, SOLIDS } from '@/lib/photos';
 import { PAGE_COLOURS, PAGE_COLOUR_KEY } from '@/lib/pageColour';
+import { MOVED_TO, OFFER_RESTORE, noticeBoot } from '@/lib/newHome';
 
 // the app's default place (lib/place.ts, which is a client module)
 const CAIRO_TZ = 'Africa/Cairo';
@@ -104,4 +105,4 @@ export const BOOT_SCRIPT = `(function () {
   if (path.indexOf('/adhkar/') === 0) path = '/adhkar';
   if (path.indexOf('/topics/') === 0 || path === '/quran-duas' || path === '/hadith-duas') path = '/topics';
   if (${JSON.stringify(ROUTES)}.indexOf(path) > -1) b.setAttribute('data-route', path);
-})();`;
+${noticeBoot(OFFER_RESTORE, !!MOVED_TO)}})();`;

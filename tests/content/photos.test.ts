@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { NO_PHOTOS, PHOTOS, SOLIDS, parsePhotoChoice, photoCss } from '@/lib/photos';
 import { BAR, BOOT_SCRIPT, RESOLVED_KEY } from '@/lib/themeBoot';
 import { autoWindow } from '@/lib/autoTheme';
+import { BASE_PATH } from '@/lib/config';
 
 const file = (name: string) => fileURLToPath(new URL(`../../app/photos/${name}`, import.meta.url));
 
@@ -173,7 +174,7 @@ function boot(store: Record<string, string>, now: number, phone = true) {
     static now() { return now; }
   };
   new Function('document', 'localStorage', 'location', 'Date', 'window', BOOT_SCRIPT)(
-    document, { getItem: (k: string) => store[k] ?? null }, { pathname: '/sohba/' }, Clock, { matchMedia: () => ({ matches: phone }) },
+    document, { getItem: (k: string) => store[k] ?? null }, { pathname: `${BASE_PATH}/` }, Clock, { matchMedia: () => ({ matches: phone }) },
   );
   return { ...attrs, bar } as Record<string, string | undefined>;
 }
