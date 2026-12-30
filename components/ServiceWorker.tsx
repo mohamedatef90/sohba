@@ -22,6 +22,9 @@ export default function ServiceWorker() {
   useEffect(() => {
     // the dev server's files are not hashed: caching them would pin old code
     if (process.env.NODE_ENV !== 'production' || !('serviceWorker' in navigator)) return;
+    // inside the Android app every file is already on the device: a worker would
+    // copy ~200MB into CacheStorage for nothing, so the app skips it
+    if ((window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()) return;
     let reg: ServiceWorkerRegistration | null = null;
     let gone = false;
     const run = () => void registerSw().then((r) => { reg = r; if (!gone) warm(r); }).catch(() => {});

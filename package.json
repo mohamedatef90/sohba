@@ -2,20 +2,27 @@
   "name": "quran-app",
   "private": true,
   "version": "0.1.0",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "postbuild": "node scripts/check-base.mjs",
     "start": "next start",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/core": "^9.2.1",
     "hls.js": "^1.7.5",
     "next": "^16.5.3",
     "react": "19.1.1",
     "react-dom": "19.1.1"
   },
   "devDependencies": {
+    "@capacitor/cli": "^9.2.1",
     "@types/node": "^22.20.8",
     "@types/react": "19.0.2",
     "@types/react-dom": "19.0.2",

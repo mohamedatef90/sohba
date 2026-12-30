@@ -1,6 +1,6 @@
 'use client';
 // export, import and the quiet line about the last backup
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { arNum } from '@/components/Count';
 import { MAX_BYTES, TOO_BIG, applyBackup, buildBackup, hasData, parseBackup, somethingToKeep, summary, type Backup, type Mode } from '@/lib/mine/backup';
 import { BACKUP, remindBackup } from '@/lib/mine/schemas';
@@ -39,7 +39,7 @@ const markExported = () => update(BACKUP, (n) => ({ ...n, last: Date.now() }));
 
 /** `sure`: the file is known to have left the app. `keep` waits for that before
     the date of the last backup is written */
-async function exportNow(tz: string, keep = false): Promise<{ ok: true; sure: boolean } | { ok: false; error: string }> {
+export async function exportNow(tz: string, keep = false): Promise<{ ok: true; sure: boolean } | { ok: false; error: string }> {
   const now = new Date();
   const built = buildBackup(now);
   if (!built.ok) return built;
@@ -109,6 +109,17 @@ export default function BackupPanel() {
   const [said, setSaid] = useState('');
   // «replace» is waiting to hear that the downloaded copy was saved
   const [asking, setAsking] = useState(false);
+  const top = useRef<HTMLDivElement>(null);
+
+  // «/settings#backup» lands here. the screen is rendered twice (phone and
+  // wide): only the copy that is on screen moves
+  useEffect(() => {
+    if (window.location.hash !== '#backup') return undefined;
+    const frame = requestAnimationFrame(() => {
+      if (top.current?.getClientRects().length) top.current.scrollIntoView({ block: 'start' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
 
   useEffect(() => {
     try {
@@ -161,7 +172,7 @@ export default function BackupPanel() {
   };
 
   return (
-    <div className="my-backup">
+    <div className="my-backup" ref={top}>
       <section className="set-card my-glass">
         <h2>النسخة الاحتياطية</h2>
         <p className="my-last">{note?.last ? `آخر نسخة: ${day(note.last)}` : 'لسه ما اتعملتش نسخة.'}</p>

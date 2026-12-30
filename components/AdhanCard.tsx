@@ -2,6 +2,8 @@
 import { useEffect, useState } from 'react';
 import { ADHAN_CHOICES, ADHAN_LIMIT, DEFAULT_PREFS, getAdhanPrefs, primeChime, setAdhanPrefs, voiceById, type AdhanPrefs } from '@/lib/adhan';
 import { useLive } from './live';
+import { isNative, native } from '@/lib/adhanNative';
+import Link from 'next/link';
 
 const OFFSETS = [0, 5, 10, 15];
 
@@ -14,6 +16,9 @@ export default function AdhanCard({ variant }: { variant: 'desk' | 'mob' }) {
   const [prefs, setPrefs] = useState<AdhanPrefs>(DEFAULT_PREFS);
   const [note, setNote] = useState('');
   const [permission, setPermission] = useState<string>('none');
+  // inside the Android app the adhan really does ring with the app closed
+  const [nativeApp, setNativeApp] = useState(false);
+  useEffect(() => setNativeApp(isNative()), []);
 
   useEffect(() => {
     setPrefs(getAdhanPrefs());
@@ -29,6 +34,11 @@ export default function AdhanCard({ variant }: { variant: 'desk' | 'mob' }) {
     primeChime();
     setPrefs(setAdhanPrefs({ on: true }));
     setNote('الصوت اتفتح على الجهاز ده. سيب الصفحة مفتوحة لحد ميعاد الصلاة.');
+    if (nativeApp) {
+      // the phone asks for its own notification permission, not the browser's
+      void native()?.requestNotifications().catch(() => undefined);
+      return;
+    }
     if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
       void Notification.requestPermission().then(setPermission);
     }
@@ -132,8 +142,15 @@ export default function AdhanCard({ variant }: { variant: 'desk' | 'mob' }) {
                 ? 'إشعارات المتصفح مرفوضة — التنبيه هيظهر جوه الصفحة بس.'
                 : 'التنبيه هيظهر جوه الصفحة. إشعارات المتصفح بتتطلب لما تفعّل.')}
           <br />
-          {ADHAN_LIMIT}
+          {nativeApp
+            ? 'الأذان بيرن والتطبيق مقفول، والموبايل في جيبك — المنبهات محجوزة على الموبايل نفسه.'
+            : ADHAN_LIMIT}
         </span>
+        {nativeApp && (
+          <Link className="adhan-btn is-small" href="/adhan/">
+            إعدادات الموبايل
+          </Link>
+        )}
       </div>
     </section>
   );

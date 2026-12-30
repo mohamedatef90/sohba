@@ -6,7 +6,9 @@
 
 مصحف، ومواقيت، وأذكار، وحديث، ومتابعة للعبادة، في تطبيق واحد بيشتغل من المتصفح
 
-### [افتح التطبيق](https://mohamedatefdesign.github.io/sohba/)
+### [افتح التطبيق](https://sohba.pxlmint.com/)
+
+<sub>[العنوان القديم](https://mohamedatefdesign.github.io/sohba/) لسه شغال. بياناتك مش بتتنقل لوحدها: صدّر نسخة احتياطية منه واستوردها في الجديد.</sub>
 
 </div>
 
@@ -143,7 +145,7 @@ Next.js 16 (App Router) with `output: 'export'`, React 19, TypeScript and plain 
 
 ```bash
 npm ci
-npm run dev        # http://localhost:3000/sohba/
+npm run dev        # http://localhost:3000/
 npm run typecheck
 npm test           # vitest, runs offline
 npm run build      # static export into out/
@@ -180,7 +182,16 @@ npm run build      # static export into out/
 
 ### Deployment
 
-The site is served by GitHub Pages from the `gh-pages` branch, which holds the contents of `out/`. A build made on Windows writes the router's `__next` prefetch files as folders; they must be flattened to dot-joined names before publishing, or prefetching returns 404.
+One source, two builds. The variable is read at build time ([details](docs/CUSTOM_DOMAIN.md)).
+
+| Address | Host | Build |
+|---|---|---|
+| `sohba.pxlmint.com` | Vercel (`vercel.json`) | `npm run build` |
+| `mohamedatefdesign.github.io/sohba/` | GitHub Pages, `gh-pages` branch holds `out/` | `NEXT_PUBLIC_BASE_PATH=/sohba npm run build` |
+
+`NEXT_PUBLIC_MOVED_TO=https://sohba.pxlmint.com` adds the «we moved» card to the old address. Leave it unset until the new one is live.
+
+A build made on Windows writes the router's `__next` prefetch files as folders; they must be flattened to dot-joined names before publishing, or prefetching returns 404. A Linux build, such as Vercel's, does not need it.
 
 ### Licence
 

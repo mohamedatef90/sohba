@@ -12,15 +12,17 @@ if (!deps) { console.error('usage: node scripts/bare-scan.mjs <dir with playwrig
 const { chromium } = createRequire(path.resolve(deps, 'package.json'))('playwright');
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.woff2': 'font/woff2', '.json': 'application/json', '.svg': 'image/svg+xml' };
+// the same variable the build was given: '' at the root, '/sohba' for the old address
+const PREFIX = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
 const server = http.createServer((q, s) => {
-  let f = path.join(out, decodeURIComponent(q.url.split('?')[0]).replace(/^\/sohba/, ''));
+  let f = path.join(out, decodeURIComponent(q.url.split('?')[0]).slice(PREFIX.length));
   if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html');
   if (!fs.existsSync(f)) { s.writeHead(404); return s.end(); }
   s.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' });
   fs.createReadStream(f).pipe(s);
 }).listen(0, '127.0.0.1');
 await new Promise((r) => server.once('listening', r));
-const BASE = `http://127.0.0.1:${server.address().port}/sohba`;
+const BASE = `http://127.0.0.1:${server.address().port}${PREFIX}`;
 
 // ---------- the states ----------
 const tap = (sel) => async (p, root) => { await p.locator(sel.replaceAll('ROOT', root)).filter({ visible: true }).first().click(); };

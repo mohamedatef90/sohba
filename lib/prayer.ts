@@ -158,23 +158,35 @@ export function nextPrayer(now: Date): NextPrayer | null {
   };
 }
 
-export type SkyPhase = { kind: 'night' | 'dawn' | 'day' | 'dusk'; label: string };
+export type SkyPhaseKind =
+  | 'dawn' // before sunrise
+  | 'sunrise' // the first stretch of daylight
+  | 'noon' // the high sun, until asr
+  | 'afternoon' // after asr, the light going warm
+  | 'sunset' // the last stretch before maghrib
+  | 'afterMaghrib' // the afterglow, until isha
+  | 'night';
+
+export type SkyPhase = { kind: SkyPhaseKind; label: string };
 
 const DUSK_WINDOW = 75; // minutes before sunset when the sky turns
+const SUNRISE_WINDOW = 45; // minutes after sunrise while the light is still low
 
 export function skyPhase(now: Date, day: Day): SkyPhase {
   const m = clockAt(now).minuteOfDay;
   if (m < day.fajr) {
     // last night's Isha may still be ahead, after midnight
     const before = placeDay(now, -1);
-    if (before && now.getTime() < instantOf(before, before.isha)) return { kind: 'dusk', label: 'بعد المغرب' };
+    if (before && now.getTime() < instantOf(before, before.isha)) return { kind: 'afterMaghrib', label: 'بعد المغرب' };
     return { kind: 'night', label: 'قبل الفجر' };
   }
   if (m < day.sunrise) return { kind: 'dawn', label: 'وقت الفجر' };
-  // the daylight hours keep one sky and are named by the last prayer passed
-  if (m < day.maghrib - DUSK_WINDOW) return { kind: 'day', label: m < day.dhuhr ? 'وقت الضحى' : m < day.asr ? 'بعد الظهر' : 'بعد العصر' };
-  if (m < day.maghrib) return { kind: 'dusk', label: 'قبل الغروب' };
-  if (m < day.isha) return { kind: 'dusk', label: 'بعد المغرب' };
+  if (m < day.sunrise + SUNRISE_WINDOW) return { kind: 'sunrise', label: 'وقت الشروق' };
+  // the bright hours keep one sky and are named by the prayer that has passed
+  if (m < day.asr) return { kind: 'noon', label: m < day.dhuhr ? 'وقت الضحى' : 'بعد الظهر' };
+  if (m < day.maghrib - DUSK_WINDOW) return { kind: 'afternoon', label: 'بعد العصر' };
+  if (m < day.maghrib) return { kind: 'sunset', label: 'قبل الغروب' };
+  if (m < day.isha) return { kind: 'afterMaghrib', label: 'بعد المغرب' };
   return { kind: 'night', label: 'بعد العشاء' };
 }
 

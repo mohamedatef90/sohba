@@ -11,7 +11,7 @@ import Countdown from './Countdown';
 import { listedAt } from '@/lib/countdown';
 import NightCard from './calc/NightCard';
 import { getPlace, placeLabel, usePlace } from '@/lib/place';
-import { methodLabel } from '@/lib/solar';
+import { methodDetail } from '@/lib/solar';
 
 type Row = { key: string; name: string; at: number | null; isPrayer: boolean };
 // before the clock is known the rows hold their place, so nothing moves when it is
@@ -109,7 +109,7 @@ function TimesDesk() {
               );
             })}
           </div>
-          <p className="desk-now-note">{placeLabel()} · طريقة {methodLabel(place.tz)}</p>
+          <p className="desk-now-note">{placeLabel()} · طريقة {methodDetail(place.tz)}</p>
         </section>
 
         <section className="desk-card desk-week">
@@ -241,7 +241,7 @@ function TimesMob() {
 
       <p className="mob-note note-card">
         طول النهار: <b>{Math.floor(daylight / 60)} س {daylight % 60} د</b><br />
-        {placeLabel()} · طريقة {methodLabel(place.tz)}.
+        {placeLabel()} · طريقة {methodDetail(place.tz)}.
       </p>
     </>
   );

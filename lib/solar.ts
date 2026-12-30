@@ -32,6 +32,15 @@ export function methodLabel(tz: string): string {
   return 'رابطة العالم الإسلامي';
 }
 
+/** The convention with the numbers it runs on, for the line under the times.
+ *  A name alone asks him to trust it; the angles let him check it. */
+export function methodDetail(tz: string): string {
+  const m = methodById(getMethodId(), tz);
+  const name = methodLabel(tz);
+  if (m.isha > 0) return `${name} · ${m.fajr}° / ${m.isha}°`;
+  return `${name} · ${m.fajr}° · العشاء بعد المغرب ${m.ramadanMinutes ?? m.maghribMinutes} دقيقة`;
+}
+
 /** The convention actually used: the person's choice, or the one its city implies. */
 export function methodById(id: string, tz: string): Method {
   switch (id) {

@@ -22,6 +22,9 @@ import './pagecolour.css';
 import './dhikr.css';
 import './mushaftools.css';
 import './worship.css';
+import './skyphases.css';
+import './reader.css';
+import './livefs.css';
 
 export const metadata: Metadata = {
   title: { default: `${APP.name} — ${APP.tagline}`, template: `%s · ${APP.name}` },

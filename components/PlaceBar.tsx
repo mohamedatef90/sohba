@@ -30,22 +30,44 @@ export function PlaceBar() {
     }
     setBusy(true);
     setNote(null);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setBusy(false);
-        setPlace(placeFromCoords(pos.coords.latitude, pos.coords.longitude));
-        setReady(true);
-      },
-      (err) => {
-        setBusy(false);
-        setNote(
-          err.code === err.PERMISSION_DENIED
-            ? 'من غير إذن الموقع، هنحسب بالقاهرة. تقدر تغيّر المدينة في أي وقت.'
-            : 'معرفناش نجيب الموقع. هنحسب بالقاهرة لحد ما تغيّرها.'
-        );
-      },
-      { timeout: 10000, maximumAge: 600000 }
-    );
+    // a phone indoors answers late on the first try, so a timeout or a "no fix"
+    // gets one more go with a wider window before he is told anything
+    const attempt = (triesLeft: number) => {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          setBusy(false);
+          setPlace(placeFromCoords(pos.coords.latitude, pos.coords.longitude));
+          setReady(true);
+        },
+        (err) => {
+          // the reason is written down before it is turned into a sentence:
+          // a swallowed code looks exactly like a refusal in a screenshot
+          try {
+            console.warn('[place] geolocation failed', { code: err.code, message: err.message, triesLeft });
+          } catch {
+            /* no console: the message below still shows */
+          }
+          if (triesLeft > 0 && err.code !== err.PERMISSION_DENIED) {
+            attempt(triesLeft - 1);
+            return;
+          }
+          setBusy(false);
+          // say which of the three it was: a swallowed reason looks the same as a
+          // refusal, and a refusal is the only one he can fix from the phone
+          setNote(
+            err.code === err.PERMISSION_DENIED
+              ? 'من غير إذن الموقع، هنحسب بالقاهرة. افتح إعدادات التطبيق واسمح بالموقع، أو غيّر المدينة من هنا.'
+              : err.code === err.POSITION_UNAVAILABLE
+                ? 'الجهاز مش لاقي إشارة موقع دلوقتي. جرّب تاني بعد شوية، أو اختار مدينتك من القايمة.'
+                : 'الموقع اتأخر في الرد. جرّب تاني، أو اختار مدينتك من القايمة.'
+          );
+        },
+        triesLeft > 0
+          ? { timeout: 10000, maximumAge: 600000 }
+          : { timeout: 25000, maximumAge: 0, enableHighAccuracy: true }
+      );
+    };
+    attempt(1);
   };
 
   return (
