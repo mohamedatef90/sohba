@@ -8,7 +8,8 @@ import { getPlace, hasChosen, placeFromCoords, setPlace } from './place';
 
 /** a refusal and a phone with location off are the two he can fix himself */
 export type Miss = 'denied' | 'off' | 'none' | 'late' | 'unsupported';
-type Where = { busy: boolean; miss: Miss | null };
+/** why: what the phone's sources said, to read off a screenshot */
+type Where = { busy: boolean; miss: Miss | null; why?: string };
 
 export const MISS_TEXT: Record<Miss, string> = {
   denied: 'من غير إذن الموقع، هنحسب بمدينة تختارها. اسمح بالموقع من إعدادات التطبيق، أو اختار مدينتك من القايمة.',
@@ -32,24 +33,24 @@ const subscribe = (fn: () => void) => {
 /** one answer for every screen that shows it */
 export const useLocating = () => useSyncExternalStore(subscribe, () => now, () => IDLE);
 
-type Found = { lat: number; lon: number } | Miss;
+type Found = { lat: number; lon: number } | { miss: Miss; why?: string };
 
 async function fromPhone(p: NonNullable<ReturnType<typeof phone>>): Promise<Found> {
   const r = await p.locate();
-  return r.state === 'ok' ? { lat: r.lat, lon: r.lon } : r.state;
+  return r.state === 'ok' ? { lat: r.lat, lon: r.lon } : { miss: r.state, why: r.why };
 }
 
 /** a device indoors answers late on the first try: one more go with a wider window */
 function fromBrowser(triesLeft = 1): Promise<Found> {
-  if (typeof navigator === 'undefined' || !navigator.geolocation) return Promise.resolve('unsupported');
+  if (typeof navigator === 'undefined' || !navigator.geolocation) return Promise.resolve({ miss: 'unsupported' });
   return new Promise((done) => {
     navigator.geolocation.getCurrentPosition(
       (pos) => done({ lat: pos.coords.latitude, lon: pos.coords.longitude }),
       (err) => {
         console.warn('[place] geolocation failed', { code: err.code, message: err.message, triesLeft });
-        if (err.code === err.PERMISSION_DENIED) done('denied');
+        if (err.code === err.PERMISSION_DENIED) done({ miss: 'denied' });
         else if (triesLeft > 0) void fromBrowser(triesLeft - 1).then(done);
-        else done(err.code === err.POSITION_UNAVAILABLE ? 'none' : 'late');
+        else done({ miss: err.code === err.POSITION_UNAVAILABLE ? 'none' : 'late' });
       },
       triesLeft > 0
         ? { timeout: 10000, maximumAge: 600000 }
@@ -64,14 +65,14 @@ export async function locate(): Promise<boolean> {
   say({ busy: true, miss: null });
   const from = getPlace();
   const p = phone();
-  const found = await (p ? fromPhone(p) : fromBrowser()).catch((): Found => 'none');
+  const found = await (p ? fromPhone(p) : fromBrowser()).catch((e): Found => ({ miss: 'none', why: String(e?.message ?? e) }));
   // he picked a city while we were looking: his choice stands
   if (getPlace() !== from) {
     say(IDLE);
     return false;
   }
-  if (typeof found === 'string') {
-    say({ busy: false, miss: found });
+  if ('miss' in found) {
+    say({ busy: false, ...found });
     return false;
   }
   setPlace(placeFromCoords(found.lat, found.lon));

@@ -39,12 +39,13 @@ export function Choice({ title, note, extra, on, onPick }: { title: ReactNode; n
 
 /** why the location did not come, and in the app the phone screen that fixes it */
 export function LocateNote() {
-  const { miss } = useLocating();
+  const { miss, why } = useLocating();
   const inApp = useNative();
   if (!miss) return null;
   return (
     <div className="place-note" role="status">
       {MISS_TEXT[miss]}
+      {why ? <small dir="ltr">{why}</small> : null}
       {inApp && (miss === 'off' || miss === 'denied') ? (
         <button type="button" className="place-btn" onClick={() => fixLocation(miss)}>{miss === 'off' ? 'افتح الموقع' : 'إعدادات التطبيق'}</button>
       ) : null}

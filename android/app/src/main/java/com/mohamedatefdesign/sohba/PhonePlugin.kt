@@ -1,6 +1,7 @@
 package com.mohamedatefdesign.sohba
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ClipData
 import android.content.Context
@@ -19,6 +20,9 @@ import android.print.PrintManager
 import android.provider.Settings
 import android.util.Base64
 import androidx.activity.result.ActivityResult
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -34,6 +38,14 @@ import com.getcapacitor.annotation.ActivityCallback
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
+import com.google.android.gms.common.api.ApiException
+import com.google.android.gms.common.api.ResolvableApiException
+import com.google.android.gms.location.CurrentLocationRequest
+import com.google.android.gms.location.LocationRequest
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.LocationSettingsRequest
+import com.google.android.gms.location.Priority
+import com.google.android.gms.tasks.CancellationTokenSource
 import java.io.File
 
 /**
@@ -189,42 +201,101 @@ class PhonePlugin : Plugin() {
     private fun found(call: PluginCall, at: Location) =
         call.resolve(JSObject().put("state", "ok").put("lat", at.latitude).put("lon", at.longitude))
 
-    /** every source at once, the first answer wins; indoors that is the network, not the GPS */
+    /** Google's own "turn on location accuracy?" question, answered without leaving the app */
+    private lateinit var accuracy: ActivityResultLauncher<IntentSenderRequest>
+    private var asking: PluginCall? = null
+
+    override fun load() {
+        accuracy = bridge.registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
+            // yes or no, look with what the phone has now
+            asking?.let { search(it) }
+            asking = null
+        }
+    }
+
+    /**
+     * With "location accuracy" off a phone has the GPS alone, which finds nothing
+     * indoors. Google's service says so, and offers the switch; a phone without
+     * that service goes on with Android's own sources.
+     */
     private fun find(call: PluginCall) {
+        val need = LocationSettingsRequest.Builder()
+            .addLocationRequest(LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1000).build())
+            .setAlwaysShow(true)
+            .build()
+        LocationServices.getSettingsClient(context).checkLocationSettings(need)
+            .addOnSuccessListener { search(call) }
+            .addOnFailureListener { e ->
+                if (e !is ResolvableApiException || asking != null) return@addOnFailureListener search(call)
+                asking = call
+                try {
+                    accuracy.launch(IntentSenderRequest.Builder(e.resolution).build())
+                } catch (x: Exception) {
+                    asking = null
+                    search(call)
+                }
+            }
+    }
+
+    /** every source at once, the first answer wins */
+    @SuppressLint("MissingPermission") // mayLocate() was asked first, and a refusal is caught
+    private fun search(call: PluginCall) {
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         if (!LocationManagerCompat.isLocationEnabled(lm)) return miss(call, "off")
         val main = Handler(Looper.getMainLooper())
+        val google = LocationServices.getFusedLocationProviderClient(context)
         main.post {
-            // a source can be refused with the approximate permission alone: it is skipped
             val sources = lm.getProviders(true).filter { it != LocationManager.PASSIVE_PROVIDER }
-            val last = lm.getProviders(true)
+            var last = lm.getProviders(true)
                 .mapNotNull { try { lm.getLastKnownLocation(it) } catch (e: SecurityException) { null } }
                 .maxByOrNull { it.time }
-            val age = if (last == null) Long.MAX_VALUE else System.currentTimeMillis() - last.time
-            if (last != null && age < FRESH) return@post found(call, last)
+            fun age() = last?.let { System.currentTimeMillis() - it.time } ?: Long.MAX_VALUE
+            if (age() < FRESH) return@post found(call, last!!)
 
             val stop = CancellationSignal()
+            val stopGoogle = CancellationTokenSource()
+            val said = ArrayList<String>()
             var done = false
-            var waiting = sources.size
+            // Android's sources, and Google's by network and by GPS
+            var waiting = sources.size + 2
             fun end(at: Location?) {
                 if (done) return
                 done = true
                 stop.cancel()
+                stopGoogle.cancel()
                 // nothing new: where he was today is still his city
-                val best = at ?: last?.takeIf { age < TODAY }
-                if (best != null) found(call, best) else miss(call, "none")
+                val best = at ?: last?.takeIf { age() < TODAY }
+                if (best != null) return found(call, best)
+                // which sources there were and what each said: a "none" from a phone
+                // that is not here cannot be explained without it
+                val may = if (has(Manifest.permission.ACCESS_FINE_LOCATION)) "precise" else "approximate"
+                call.resolve(JSObject().put("state", "none").put("why", "$may; on: ${sources.joinToString(",")}; ${said.joinToString(", ")}"))
             }
-            if (sources.isEmpty()) return@post end(null)
+            fun answer(who: String, at: Location?, error: Exception? = null) {
+                if (done) return
+                if (at == null) said.add("$who ${error?.let { (it as? ApiException)?.statusCode?.toString() ?: it.javaClass.simpleName } ?: "empty"}")
+                waiting -= 1
+                if (at != null || waiting == 0) end(at)
+            }
             main.postDelayed({ end(null) }, WAIT)
+
+            google.lastLocation.addOnSuccessListener { at: Location? ->
+                if (at == null || at.time <= (last?.time ?: 0)) return@addOnSuccessListener
+                last = at
+                if (age() < FRESH) end(at)
+            }
+            for ((who, how) in listOf("g-net" to Priority.PRIORITY_BALANCED_POWER_ACCURACY, "g-gps" to Priority.PRIORITY_HIGH_ACCURACY)) {
+                val ask = CurrentLocationRequest.Builder().setPriority(how).setMaxUpdateAgeMillis(FRESH).setDurationMillis(WAIT).build()
+                google.getCurrentLocation(ask, stopGoogle.token)
+                    .addOnSuccessListener { at: Location? -> answer(who, at) }
+                    .addOnFailureListener { answer(who, null, it) }
+            }
             for (source in sources) {
                 try {
-                    LocationManagerCompat.getCurrentLocation(lm, source, stop, ContextCompat.getMainExecutor(context)) { at: Location? ->
-                        waiting -= 1
-                        if (at != null || waiting == 0) end(at)
-                    }
+                    LocationManagerCompat.getCurrentLocation(lm, source, stop, ContextCompat.getMainExecutor(context)) { at: Location? -> answer(source, at) }
                 } catch (e: Exception) {
-                    waiting -= 1
-                    if (waiting == 0) end(null)
+                    // a source can be refused with the approximate permission alone
+                    answer(source, null, e)
                 }
             }
         }
@@ -247,6 +318,6 @@ class PhonePlugin : Plugin() {
     private companion object {
         const val FRESH = 10 * 60 * 1000L
         const val TODAY = 24 * 60 * 60 * 1000L
-        const val WAIT = 25 * 1000L
+        const val WAIT = 40 * 1000L
     }
 }

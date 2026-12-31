@@ -356,6 +356,7 @@ body[data-theme="day"] .place-select { background: rgba(255, 255, 255, 0.85); co
   background: rgba(20, 23, 14, 0.9); border: 1px solid rgba(255, 255, 255, 0.14);
 }
 .place-note { flex-basis: 100%; margin: 0; font-size: calc(13.5px * var(--type-scale)); color: rgba(var(--t-accent), var(--flat, 1)); }
+.place-note small { display: block; margin-top: 4px; font-size: calc(13px * var(--type-scale)); overflow-wrap: anywhere; }
 .place-note .place-btn { display: block; margin-top: 8px; }
 .place-here { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 0 12px 12px; }
 .place-here .place-btn { min-height: 44px; }

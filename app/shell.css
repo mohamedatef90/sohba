@@ -269,7 +269,7 @@
   body[data-theme="day"] .sheet .surah-count { color: var(--deep-accent); }
   body[data-theme="day"] .grp-input::placeholder { color: rgba(var(--t-ink), 0.7); }
   .sheet .surah-row, .sheet .reciter-row { flex: none; min-height: 48px; border-radius: 0; padding-inline: 12px; }
-  .sheet .surah-row + .surah-row, .sheet .reciter-row + .reciter-row { border-top: 1px solid rgba(255, 255, 255, 0.1); }
+  .sheet .surah-row + .surah-row { border-top: 1px solid rgba(255, 255, 255, 0.1); }
   .sheet .reciter-menu, .sheet .reciter-grid {
     box-sizing: border-box; display: flex; flex-direction: column; gap: 0; max-height: none; overflow: visible; padding: 4px 8px 12px;
     background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
@@ -279,6 +279,7 @@
     background: none; border: 0; border-bottom: 1px solid rgba(255, 255, 255, 0.1); box-shadow: none;
     font-size: calc(16px * var(--type-scale)); color: inherit;
   }
+  .sheet .reciter-tick { background: currentColor; }
   .sheet .reciter-row.is-on, .sheet .reciter-chip.is-on { color: rgba(var(--t-accent), var(--flat, 1)); font-weight: 700; }
   body[data-theme="day"] .sheet .reciter-row.is-on, body[data-theme="day"] .sheet .reciter-chip.is-on { color: var(--th-accent); }
   body[data-theme="day"] .sheet :is(.surah-row + .surah-row, .reciter-row, .reciter-chip) { border-color: rgba(58, 70, 44, 0.14); }

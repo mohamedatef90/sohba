@@ -60,6 +60,14 @@ describe('use my location', () => {
     expect(a.getPlace().id).toBe('cairo');
   });
 
+  it('keeps what the phone said, and a broken bridge says so too', async () => {
+    phone.locate.mockRejectedValue(new Error('not implemented'));
+    const a = await open();
+    expect(await a.locate()).toBe(false);
+    phone.locate.mockResolvedValue(ALEX);
+    expect(await a.locate()).toBe(true);
+  });
+
   it('a city picked while it is looking wins', async () => {
     let answer = (_: typeof ALEX) => {};
     phone.locate.mockReturnValue(new Promise((r) => { answer = r; }));

@@ -12,7 +12,7 @@ type SohbaPhone = {
   /** both questions, one after the other. locationAsked: it was not allowed before */
   askPermissions(): Promise<{ notifications: boolean; location: boolean; locationAsked: boolean }>;
   /** asks for the permission itself when it is missing */
-  locate(): Promise<{ state: 'ok'; lat: number; lon: number } | { state: 'denied' | 'off' | 'none' }>;
+  locate(): Promise<{ state: 'ok'; lat: number; lon: number } | { state: 'denied' | 'off' | 'none'; why?: string }>;
   openSettings(o: { which: 'location' | 'app' }): Promise<void>;
 };
 type PhoneFile = { name: string; mime: string; data: string };
