@@ -30,7 +30,7 @@ export const THEMES: { key: ReaderTheme; label: string }[] = [
   { key: 'dark', label: 'ليلي' },
 ];
 
-export const DEFAULTS: ReaderPrefs = { mode: 'auto', size: 23, family: 'amiri', line: 2.2, margin: 22, theme: 'white' };
+export const DEFAULTS: ReaderPrefs = { mode: 'auto', size: 24, family: 'amiri', line: 2.3, margin: 22, theme: 'white' };
 
 const one = <T,>(list: T[], v: unknown, fallback: T): T => {
   const n = typeof v === 'number' ? v : Number(v);

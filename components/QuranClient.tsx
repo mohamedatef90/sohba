@@ -17,7 +17,7 @@ import SurahPicker from './SurahPicker';
 import { Count, FORMS } from './Count';
 import MushafTools from './MushafTools';
 import { useReading, type Pos } from './useReading';
-import MushafReading from './MushafReading';
+import MushafReading, { type ReadingHandle } from './MushafReading';
 import ReaderSheet from './ReaderSheet';
 import { DEFAULTS, READER_EVENT, isReading, readPrefs, savePrefs, type ReaderPrefs } from '@/lib/readerPrefs';
 import { juzOfAyah } from '@/lib/mushafNav';
@@ -323,11 +323,15 @@ function QuranMob() {
   }, [reading, bars]);
   const surah = SURAHS.find((s) => s.n === current) ?? SURAHS[0];
   const pageOpens = firstAyahOfPage[page];
+  const reader = useRef<ReadingHandle>(null);
   useEffect(() => {
+    // the reading mode names its own surah: it can stand on the page's second one
+    if (reader.current) return;
     const f = firstAyahOfPage[page];
     if (f && f.s !== current) setCurrent(f.s);
   }, [page]);
   const openSurah = (n: number) => {
+    if (reader.current) { clearPageStop(); reader.current.open(n, 1); return; }
     setCurrent(n);
     turn(pageOfSurah(n));
   };
@@ -413,7 +417,7 @@ function QuranMob() {
       <div className="mq-page" onClick={tapAround}>
         {/* a wide screen has its own reader: this one stays empty there */}
         {!wide && reading ? (
-          <MushafReading page={page} prefs={prefs} onTurn={turnByHand} onTapBars={() => setBars((v) => !v)} />
+          <MushafReading ref={reader} page={page} prefs={prefs} onPage={turnByHand} onSurah={setCurrent} onBars={() => setBars((v) => !v)} />
         ) : !wide ? (
           <MushafPageView phone page={page} pos={pos} flag={flag} marked={marked} onPage={turnByHand} onAyah={tapAyah} onSurah={onSurahOnPage} fs={fs} />
         ) : null}
@@ -427,7 +431,7 @@ function QuranMob() {
           </div>
         ) : (
           <div className="mq-controls">
-            <button type="button" className="mq-btn" onClick={() => turn(Math.max(1, page - 1))} disabled={page <= 1} aria-label="الصفحة السابقة">
+            <button type="button" className="mq-btn" onClick={() => (reader.current ? reader.current.prev() : turn(Math.max(1, page - 1)))} disabled={!reading && page <= 1} aria-label="الصفحة السابقة">
               <IconChevron className="mq-prev" />
             </button>
             <button type="button" className="mq-btn mq-count mx-count" onClick={() => setTools(true)} aria-haspopup="dialog" title="أدوات المصحف">
@@ -442,7 +446,7 @@ function QuranMob() {
               <IconPlay />
               <span>اسمع الصفحة</span>
             </button>
-            <button type="button" className="mq-btn" onClick={() => turn(Math.min(TOTAL_PAGES, page + 1))} disabled={page >= TOTAL_PAGES} aria-label="الصفحة التالية">
+            <button type="button" className="mq-btn" onClick={() => (reader.current ? reader.current.next() : turn(Math.min(TOTAL_PAGES, page + 1)))} disabled={!reading && page >= TOTAL_PAGES} aria-label="الصفحة التالية">
               <IconChevron />
             </button>
             <button type="button" className="mq-btn" onClick={() => setFs((v) => !v)} aria-pressed={fs} aria-label={fs ? 'خروج من ملء الشاشة' : 'المصحف في ملء الشاشة'}>
@@ -452,7 +456,7 @@ function QuranMob() {
         )}
       </div>
       {sheet ? <ReaderSheet prefs={prefs} onChange={(patch) => setPrefs(savePrefs(patch))} onClose={() => setSheet(false)} /> : null}
-      {tools && !wide ? <MushafTools page={page} surah={surah.n} pos={pos} onClose={() => setTools(false)} onTurn={turnByHand} onOpen={(p, mark, reading) => { clearPageStop(); open(p, mark, reading); }} /> : null}
+      {tools && !wide ? <MushafTools page={page} surah={surah.n} pos={pos} onClose={() => setTools(false)} onTurn={turnByHand} onOpen={(p, mark, reading) => { clearPageStop(); open(p, mark, reading); if (mark && reader.current) { const [s, a] = mark.split(':').map(Number); reader.current.open(s, a); } }} /> : null}
     </div>
   );
 }
