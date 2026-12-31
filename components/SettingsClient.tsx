@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { Fragment, useEffect, useLayoutEffect, useState } from 'react';
 import { APP } from '@/lib/config';
+import { locate, useLocating } from '@/lib/locate';
 import { CITIES, usePlace, setPlace } from '@/lib/place';
 import { FONT_OPTIONS, METHOD_OPTIONS, THEME_OPTIONS, TYPE_OPTIONS, useFontId, setFontId, useMethodId, setMethodId, useName, setName, useThemeId, setThemeId, useThemeAuto, setThemeAuto, useTypeId, setTypeId } from '@/lib/prefs';
 import { ADHAN_CHOICES, ADHAN_LIMIT, DEFAULT_PREFS, minutesText, primeChime, getAdhanPrefs, setAdhanPrefs, type AdhanPrefs, type AdhanVoice } from '@/lib/adhan';
@@ -10,7 +11,7 @@ import { RECITERS, useLive } from './live';
 import Screen from './Screen';
 import NavBar from './NavBar';
 import { IconChevron } from './icons';
-import { Choice, CityRow, Group, Switch } from './Grouped';
+import { Choice, CityRow, Group, LocateNote, Switch } from './Grouped';
 import ReciterPicker from './ReciterPicker';
 import { PhotoField, PhotoRow } from './PhotoPicker';
 import { PageColourField, PageColourGroup } from './PageColour';
@@ -47,6 +48,7 @@ function NameField() {
 
 function CityField() {
   const place = usePlace();
+  const { busy } = useLocating();
   const known = CITIES.some((c) => c.id === place.id);
   return (
     <div className="set-field">
@@ -65,6 +67,8 @@ function CityField() {
           <option key={c.id} value={c.id}>{c.label}</option>
         ))}
       </select>
+      <button type="button" className="place-btn" disabled={busy} onClick={() => void locate()}>{busy ? 'بنجيب الموقع…' : 'استخدم موقعي'}</button>
+      <LocateNote />
     </div>
   );
 }

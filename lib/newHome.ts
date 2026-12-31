@@ -9,7 +9,7 @@ export const WEEK = 7 * 24 * 60 * 60 * 1000;
 
 /** written without the person having saved anything. the city question is the
     first thing a visitor answers, so its answer does not count either */
-const NOT_DATA = ['sohba.place.declined', 'sohba.place.v1', 'sohba.theme.resolved', 'sohba.adhan.fired', 'sohba.mine.persist-asked', RESTORE_DISMISSED, MOVED_LATER];
+const NOT_DATA = ['sohba.place.declined', 'sohba.place.v1', 'sohba.theme.resolved', 'sohba.adhan.fired', 'sohba.mine.persist-asked', 'sohba.asked', RESTORE_DISMISSED, MOVED_LATER];
 
 /** the new address, only if it is one: https and nothing else */
 export function newAddress(value: string | undefined): string {
