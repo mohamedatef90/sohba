@@ -1,11 +1,12 @@
 'use client';
 // export, import and the quiet line about the last backup
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { arNum } from '@/components/Count';
 import { MAX_BYTES, TOO_BIG, applyBackup, buildBackup, hasData, parseBackup, somethingToKeep, summary, type Backup, type Mode } from '@/lib/mine/backup';
 import { BACKUP, remindBackup } from '@/lib/mine/schemas';
 import { update } from '@/lib/mine/store';
 import { useCollection } from '@/lib/mine/use';
+import { phone, phoneFile, useNative } from '@/lib/phone';
 import { usePlace } from '@/lib/place';
 import { placeNow } from '@/lib/time';
 import { Alert } from './common';
@@ -16,6 +17,9 @@ const IMPORTED = 'sohba.mine.imported';
     nothing back: the person may have closed the save dialog */
 async function deliver(text: string, name: string): Promise<'shared' | 'downloaded' | 'cancelled'> {
   const file = new File([text], name, { type: 'application/json' });
+  const app = phone();
+  // the phone's own «save as» answers only once the file is written
+  if (app) return (await app.save(await phoneFile(file))).saved ? 'shared' : 'cancelled';
   if (navigator.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file] });
@@ -39,7 +43,7 @@ const markExported = () => update(BACKUP, (n) => ({ ...n, last: Date.now() }));
 
 /** `sure`: the file is known to have left the app. `keep` waits for that before
     the date of the last backup is written */
-async function exportNow(tz: string, keep = false): Promise<{ ok: true; sure: boolean } | { ok: false; error: string }> {
+export async function exportNow(tz: string, keep = false): Promise<{ ok: true; sure: boolean } | { ok: false; error: string }> {
   const now = new Date();
   const built = buildBackup(now);
   if (!built.ok) return built;
@@ -104,11 +108,23 @@ export default function BackupPanel() {
   const note = useCollection(BACKUP);
   const { tz } = usePlace();
   const day = useDay();
+  const nativeApp = useNative();
   const [file, setFile] = useState<Backup | null>(null);
   const [error, setError] = useState('');
   const [said, setSaid] = useState('');
   // «replace» is waiting to hear that the downloaded copy was saved
   const [asking, setAsking] = useState(false);
+  const top = useRef<HTMLDivElement>(null);
+
+  // «/settings#backup» lands here. the screen is rendered twice (phone and
+  // wide): only the copy that is on screen moves
+  useEffect(() => {
+    if (window.location.hash !== '#backup') return undefined;
+    const frame = requestAnimationFrame(() => {
+      if (top.current?.getClientRects().length) top.current.scrollIntoView({ block: 'start' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
 
   useEffect(() => {
     try {
@@ -161,12 +177,12 @@ export default function BackupPanel() {
   };
 
   return (
-    <div className="my-backup">
+    <div className="my-backup" ref={top}>
       <section className="set-card my-glass">
         <h2>النسخة الاحتياطية</h2>
         <p className="my-last">{note?.last ? `آخر نسخة: ${day(note.last)}` : 'لسه ما اتعملتش نسخة.'}</p>
         <div className="my-row">
-          <button type="button" className="rd-btn is-primary" onClick={() => void exportNow(tz).then((r) => { setError(r.ok ? '' : r.error); setSaid(r.ok ? 'النسخة اتعملت. اتأكد إن الملف اتحفظ.' : ''); })}>صدّر نسخة</button>
+          <button type="button" className="rd-btn is-primary" onClick={() => void exportNow(tz).then((r) => { setError(r.ok ? '' : r.error); setSaid(!r.ok ? '' : r.sure ? 'النسخة اتحفظت.' : 'النسخة اتعملت. اتأكد إن الملف اتحفظ.'); })}>صدّر نسخة</button>
           <label className="rd-btn my-file">
             استورد من ملف
             <input type="file" accept=".json,application/json" onChange={(e) => void read(e.target)} />
@@ -195,7 +211,11 @@ export default function BackupPanel() {
         </div>
       ) : null}
       {/* long to read: solid, under the glass panel */}
-      <p className="adhkar-card">بياناتك محفوظة في المتصفح ده بس. على الآيفون، Safari ممكن يمسح بيانات الموقع لو ما فتحتوش ٧ أيام، فصدّر نسخة كل فترة.</p>
+      <p className="adhkar-card">
+        {nativeApp
+          ? 'بياناتك محفوظة على الموبايل ده بس، وبتتمسح مع التطبيق لو شلته. صدّر نسخة كل فترة.'
+          : 'بياناتك محفوظة في المتصفح ده بس. على الآيفون، Safari ممكن يمسح بيانات الموقع لو ما فتحتوش ٧ أيام، فصدّر نسخة كل فترة.'}
+      </p>
     </div>
   );
 }

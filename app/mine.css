@@ -20,6 +20,14 @@
 .my-own { font-size: calc(13px * var(--type-scale)); }
 .adhkar-card .my-own, .rd-card .my-own { color: inherit; }
 .my-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* the move to the new address (components/HomeNotices.tsx): the app's glass card,
+   shown only when the boot script or the screen marked the body */
+.set-card.home-note { display: none; }
+body[data-restore] .set-card.home-note.is-restore { display: flex; flex-direction: row; align-items: center; }
+body[data-moved] .set-card.home-note.is-moved { display: flex; flex-direction: column; }
+.home-note-line { flex: 1; min-width: 0; color: inherit; }
+.home-note a.rd-btn { display: inline-flex; align-items: center; text-decoration: none; }
 .my-row > .rd-btn { justify-content: center; }
 .my-wrap .rd-btn:disabled, .my-backup .rd-btn:disabled { opacity: 0.45; cursor: default; }
 .my-add { align-self: stretch; justify-content: center; }

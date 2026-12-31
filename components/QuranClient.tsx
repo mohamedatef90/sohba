@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import meta from '@/data/quran-meta.json';
 import { BASE_PATH } from '@/lib/config';
 import Link from 'next/link';
+import { useBack } from '@/lib/back';
 import Screen from './Screen';
 import { IconPlay, IconPause, IconChevron, IconExpand, IconShrink, IconTune } from './icons';
 import { useLive } from './live';
@@ -16,6 +17,9 @@ import SurahPicker from './SurahPicker';
 import { Count, FORMS } from './Count';
 import MushafTools from './MushafTools';
 import { useReading, type Pos } from './useReading';
+import MushafReading from './MushafReading';
+import ReaderSheet from './ReaderSheet';
+import { DEFAULTS, READER_EVENT, isReading, readPrefs, savePrefs, type ReaderPrefs } from '@/lib/readerPrefs';
 import { juzOfAyah } from '@/lib/mushafNav';
 import { BOOKMARKS } from '@/lib/mine/schemas';
 import { useCollection } from '@/lib/mine/use';
@@ -210,6 +214,26 @@ function QuranDesk() {
   const [tools, setTools] = useState(false);
   const [fs, setFs] = useState(false);
   useFullScreen(fs);
+  // the reading mode: its own prefs, its own sheet, and the bars put away by
+  // default so the page has the whole screen
+  const [prefs, setPrefs] = useState<ReaderPrefs>(DEFAULTS);
+  const [sheet, setSheet] = useState(false);
+  const [bars, setBars] = useState(false);
+  const reading = isReading(prefs);
+  useEffect(() => {
+    setPrefs(readPrefs());
+    const sync = () => setPrefs(readPrefs());
+    window.addEventListener(READER_EVENT, sync);
+    return () => window.removeEventListener(READER_EVENT, sync);
+  }, []);
+  useEffect(() => {
+    document.body.classList.toggle('quran-rd', reading);
+    document.body.classList.toggle('quran-rd-bare', reading && !bars);
+    return () => {
+      document.body.classList.remove('quran-rd');
+      document.body.classList.remove('quran-rd-bare');
+    };
+  }, [reading, bars]);
   const surah = SURAHS.find((s) => s.n === current) ?? SURAHS[0];
   const pageOpens = firstAyahOfPage[page];
 
@@ -277,6 +301,26 @@ function QuranMob() {
   const [tools, setTools] = useState(false);
   const [fs, setFs] = useState(false);
   useFullScreen(fs);
+  // the reading mode: its own prefs, its own sheet, and the bars put away by
+  // default so the page has the whole screen
+  const [prefs, setPrefs] = useState<ReaderPrefs>(DEFAULTS);
+  const [sheet, setSheet] = useState(false);
+  const [bars, setBars] = useState(false);
+  const reading = isReading(prefs);
+  useEffect(() => {
+    setPrefs(readPrefs());
+    const sync = () => setPrefs(readPrefs());
+    window.addEventListener(READER_EVENT, sync);
+    return () => window.removeEventListener(READER_EVENT, sync);
+  }, []);
+  useEffect(() => {
+    document.body.classList.toggle('quran-rd', reading);
+    document.body.classList.toggle('quran-rd-bare', reading && !bars);
+    return () => {
+      document.body.classList.remove('quran-rd');
+      document.body.classList.remove('quran-rd-bare');
+    };
+  }, [reading, bars]);
   const surah = SURAHS.find((s) => s.n === current) ?? SURAHS[0];
   const pageOpens = firstAyahOfPage[page];
   useEffect(() => {
@@ -340,6 +384,7 @@ function QuranMob() {
   // full screen: a tap outside the text puts the controls away and brings them
   // back. an ayah, a line or a button keeps its own tap
   const [bare, setBare] = useState(false);
+  useBack(fs, () => setFs(false));
   useEffect(() => {
     if (!fs) { setBare(false); return; }
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setFs(false); };
@@ -367,7 +412,11 @@ function QuranMob() {
 
       <div className="mq-page" onClick={tapAround}>
         {/* a wide screen has its own reader: this one stays empty there */}
-        {!wide ? <MushafPageView phone page={page} pos={pos} flag={flag} marked={marked} onPage={turnByHand} onAyah={tapAyah} onSurah={onSurahOnPage} fs={fs} /> : null}
+        {!wide && reading ? (
+          <MushafReading page={page} prefs={prefs} onTurn={turnByHand} onTapBars={() => setBars((v) => !v)} />
+        ) : !wide ? (
+          <MushafPageView phone page={page} pos={pos} flag={flag} marked={marked} onPage={turnByHand} onAyah={tapAyah} onSurah={onSurahOnPage} fs={fs} />
+        ) : null}
       </div>
 
       <div className="mq-foot">
@@ -386,6 +435,9 @@ function QuranMob() {
               <span className="sr-only">صفحة</span> <bdi className="mock-num">{arabicDigits(page)}</bdi>
               <span className="sr-only">أدوات المصحف</span>
             </button>
+            <button type="button" className="mq-btn mq-aa" onClick={() => setSheet(true)} aria-haspopup="dialog" aria-label="شكل القراءة" title="شكل القراءة">
+              <b>Aa</b>
+            </button>
             <button type="button" className="mq-btn mq-play" onClick={playThisPage} aria-label="اسمع هذه الصفحة">
               <IconPlay />
               <span>اسمع الصفحة</span>
@@ -399,6 +451,7 @@ function QuranMob() {
           </div>
         )}
       </div>
+      {sheet ? <ReaderSheet prefs={prefs} onChange={(patch) => setPrefs(savePrefs(patch))} onClose={() => setSheet(false)} /> : null}
       {tools && !wide ? <MushafTools page={page} surah={surah.n} pos={pos} onClose={() => setTools(false)} onTurn={turnByHand} onOpen={(p, mark, reading) => { clearPageStop(); open(p, mark, reading); }} /> : null}
     </div>
   );

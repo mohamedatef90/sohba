@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { APP } from '@/lib/config';
-import { clock, clockAt, nextPrayer, placeDay } from '@/lib/prayer';
+import { hijriDate, clock, clockAt, nextPrayer, placeDay } from '@/lib/prayer';
 import { placeDate } from '@/lib/time';
 import { useNow } from '@/lib/useNow';
 import Screen from './Screen';
@@ -11,7 +11,7 @@ import Countdown from './Countdown';
 import { listedAt } from '@/lib/countdown';
 import NightCard from './calc/NightCard';
 import { getPlace, placeLabel, usePlace } from '@/lib/place';
-import { methodLabel } from '@/lib/solar';
+import { methodDetail } from '@/lib/solar';
 
 type Row = { key: string; name: string; at: number | null; isPrayer: boolean };
 // before the clock is known the rows hold their place, so nothing moves when it is
@@ -74,7 +74,7 @@ function TimesDesk() {
           <h1>المواقيت</h1>
           <p>
             {placeLabel()}
-            {day ? ` · ${day.weekday} ${day.hijriDay} ${day.hijriMonth} ${day.hijriYear} · تقديري` : ''}
+            {day ? ` · ${day.weekday} ${hijriDate(day)} · تقديري` : ''}
           </p>
         </div>
       </header>
@@ -83,7 +83,7 @@ function TimesDesk() {
         <section className="desk-card is-gold desk-now-card">
           <div className="desk-now-head">
             <span>النهاردة{day ? ` · ${day.weekday}` : ''}</span>
-            <span>{day ? `${day.hijriDay} ${day.hijriMonth}` : ''}</span>
+            <span>{day ? hijriDate(day, false) : ''}</span>
           </div>
           <div className="desk-now-main">
             <div>
@@ -109,7 +109,7 @@ function TimesDesk() {
               );
             })}
           </div>
-          <p className="desk-now-note">{placeLabel()} · طريقة {methodLabel(place.tz)}</p>
+          <p className="desk-now-note">{placeLabel()} · طريقة {methodDetail(place.tz)}</p>
         </section>
 
         <section className="desk-card desk-week">
@@ -171,7 +171,7 @@ function TimesMob() {
 
   return (
     <>
-      <NavBar title="المواقيت" sub={day ? `${day.weekday} ${day.hijriDay} ${day.hijriMonth} ${day.hijriYear} · تقديري · ${placeLabel()}` : placeLabel()} />
+      <NavBar title="المواقيت" sub={day ? `${day.weekday} ${hijriDate(day)} · تقديري · ${placeLabel()}` : placeLabel()} />
 
       <div className="mob-seg">
         <button type="button" className={`mob-seg-opt${tab === 'today' ? ' is-on' : ''}`} aria-pressed={tab === 'today'} onClick={() => setTab('today')}>النهاردة</button>
@@ -241,7 +241,7 @@ function TimesMob() {
 
       <p className="mob-note note-card">
         طول النهار: <b>{Math.floor(daylight / 60)} س {daylight % 60} د</b><br />
-        {placeLabel()} · طريقة {methodLabel(place.tz)}.
+        {placeLabel()} · طريقة {methodDetail(place.tz)}.
       </p>
     </>
   );

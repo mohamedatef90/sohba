@@ -7,8 +7,9 @@ const CONTENT_VERSION = 'v1';
 // kill switch: set to true and deploy. Deletes Sohba's caches and unregisters.
 const KILL = false;
 
-const BASE = '/sohba/';
-// other apps share this origin: only ever touch caches with this prefix
+// the folder this file is served from: the root or the old sub-folder, as built
+const BASE = new URL('./', self.location.href).pathname;
+// the old address shares its origin with other apps: only ever touch caches with this prefix
 const PREFIX = 'sohba-';
 const CACHES = {
   page: `${PREFIX}pages-${VERSION}`,
@@ -75,7 +76,7 @@ const offlinePage = () =>
   new Response(
     '<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>صُحبة</title>' +
       '<body style="background:#0b0e08;color:#efd9a6;font:18px/1.8 system-ui;text-align:center;padding:20vh 24px">' +
-      '<p>مفيش نت، والصفحة دي لسه ما اتحفظتش على الجهاز.</p><p><a style="color:inherit" href="/sohba/">الرئيسية</a></p>',
+      '<p>مفيش نت، والصفحة دي لسه ما اتحفظتش على الجهاز.</p><p><a style="color:inherit" href="' + BASE + '">الرئيسية</a></p>',
     { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } },
   );
 

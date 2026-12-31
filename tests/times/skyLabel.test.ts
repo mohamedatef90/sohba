@@ -13,19 +13,21 @@ const of = (m: number, d = day()) => [skyPhase(at(m), d).kind, skyPhase(at(m), d
 describe('the sky label', () => {
   it('changes at sunrise, dhuhr, asr and the dusk window', () => {
     expect(of(404)).toEqual(['dawn', 'وقت الفجر']);
-    expect(of(405)).toEqual(['day', 'وقت الضحى']);
-    expect(of(714)).toEqual(['day', 'وقت الضحى']);
-    expect(of(715)).toEqual(['day', 'بعد الظهر']);
-    expect(of(864)).toEqual(['day', 'بعد الظهر']);
-    expect(of(865)).toEqual(['day', 'بعد العصر']);
-    expect(of(1020 - 76)).toEqual(['day', 'بعد العصر']);
-    expect(of(1020 - 75)).toEqual(['dusk', 'قبل الغروب']);
+    expect(of(405)).toEqual(['sunrise', 'وقت الشروق']);
+    expect(of(449)).toEqual(['sunrise', 'وقت الشروق']);
+    expect(of(450)).toEqual(['noon', 'وقت الضحى']);
+    expect(of(714)).toEqual(['noon', 'وقت الضحى']);
+    expect(of(715)).toEqual(['noon', 'بعد الظهر']);
+    expect(of(864)).toEqual(['noon', 'بعد الظهر']);
+    expect(of(865)).toEqual(['afternoon', 'بعد العصر']);
+    expect(of(1020 - 76)).toEqual(['afternoon', 'بعد العصر']);
+    expect(of(1020 - 75)).toEqual(['sunset', 'قبل الغروب']);
   });
 
-  it('goes straight to dusk when asr falls inside the dusk window', () => {
+  it('goes straight to sunset when asr falls inside the dusk window', () => {
     const d = day({ asr: 960 }); // 60 minutes before maghrib
-    expect(of(944, d)).toEqual(['day', 'بعد الظهر']);
-    expect(of(945, d)).toEqual(['dusk', 'قبل الغروب']);
-    expect(of(960, d)).toEqual(['dusk', 'قبل الغروب']);
+    expect(of(944, d)).toEqual(['noon', 'بعد الظهر']);
+    expect(of(945, d)).toEqual(['sunset', 'قبل الغروب']);
+    expect(of(960, d)).toEqual(['sunset', 'قبل الغروب']);
   });
 });

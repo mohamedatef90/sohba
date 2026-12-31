@@ -1,0 +1,94 @@
+/* the reading mode: a reflowing page that keeps the mushaf's own look.
+   the rules below are the shipped reader's, recovered from the built app so the
+   two match rule for rule; the inset block at the end is the fix from 1.8. */
+
+.my-foot>.rd-btn{justify-content:center}
+.adhkar-card .my-own,.rd-card .my-own{color:inherit}
+.home-note a.rd-btn{align-items:center;text-decoration:none;display:inline-flex}
+.my-row>.rd-btn{justify-content:center}
+.my-wrap .rd-btn:disabled,.my-backup .rd-btn:disabled{opacity:.45;cursor:default}
+.rd-card .my-card-foot{justify-content:space-between;align-items:center;gap:10px;margin-top:12px;display:flex}
+.rd-card .my-card-foot .adhkar-rep{margin-top:0}
+.rd-card.is-own .rd-text{white-space:pre-wrap;overflow-wrap:anywhere}
+.my-day-head .rd-btn{font-size:calc(13px * var(--type-scale));padding:0 10px}
+.bk-bar .rd-seg{min-width:150px}
+.rd-surface{-webkit-overflow-scrolling:touch;min-height:0;padding:calc(var(--rd-size,23px) * 1.2) var(--rd-pad,22px) 28px;background:var(--rd-bg);color:var(--rd-ink);overscroll-behavior-y:contain;touch-action:pan-y;flex:1;overflow-y:auto}
+.rd-surface.is-white{--rd-bg:#fbfaf7;--rd-ink:#1e1c18;--rd-num:#8a6d3b;--rd-mark:#d8b26a3d;--rd-rule:#00000017}
+.rd-surface.is-sepia{--rd-bg:#f5ead6;--rd-ink:#3b2f20;--rd-num:#8a6d3b;--rd-mark:#b0894642;--rd-rule:#503c1e1f}
+.rd-surface.is-dark{--rd-bg:#11130f;--rd-ink:#e7e1d2;--rd-num:#c9a45b;--rd-mark:#c9a45b33;--rd-rule:#ffffff1f}
+.mq-page>.rd-surface{width:100%}
+.rd-block+.rd-block{border-top:1px solid var(--rd-rule);margin-top:10px;padding-top:10px}
+.rd-text{color:var(--rd-ink);font-family:var(--rd-family,"Amiri", serif);font-size:var(--rd-size,23px);line-height:var(--rd-line,2.2);text-align:justify;text-align-last:center;word-spacing:.02em;margin:0}
+.rd-ayah{cursor:pointer;border-radius:8px}
+.rd-ayah.is-here{background:var(--rd-mark);box-shadow:inset 0 0 0 1px #d8b26a59}
+.rd-num{vertical-align:middle;width:1.32em;height:1.64em;color:var(--rd-num);place-items:center;margin:0 .1em;display:inline-grid;position:relative}
+.rd-num-ring{width:100%;height:100%;position:absolute;inset:0}
+.rd-num b{color:var(--rd-num);font-family:IBM Plex Sans Arabic,sans-serif;font-size:.4em;font-weight:500;line-height:1;position:relative}
+.rd-basmala{color:var(--rd-ink);text-align:center;font-family:var(--rd-family,"Amiri", serif);font-size:calc(var(--rd-size,23px) * .94);opacity:.92;margin:.1em 0 .35em}
+.rd-fail{color:var(--rd-ink);text-align:center;opacity:.75;margin:18px 0;font-size:14px}
+body.quran-rd-bare .mq-top,body.quran-rd-bare .mq-foot,body.quran-rd-bare .app-mobile .mock-tabs{display:none}
+body.quran-rd-bare .mq-page{flex:1;min-height:0}
+body.quran-rd-bare .mq{bottom:0}
+body.quran-rd-bare .mq-page>.rd-surface{height:100dvh;max-height:100dvh;padding-top:calc(env(safe-area-inset-top) + 16px);padding-bottom:calc(env(safe-area-inset-bottom) + 26px)}
+body.quran-rd:not(.quran-rd-bare) .mq-page>.rd-surface{padding-bottom:calc(env(safe-area-inset-bottom) + 96px)}
+.rd-sheet{padding:4px 2px 10px}
+.rd-group{margin-bottom:16px}
+.rd-label{opacity:.75;margin-bottom:8px;font-size:13px;font-weight:600;display:block}
+.rd-chips{flex-wrap:wrap;gap:8px;display:flex}
+.rd-chip{min-width:46px;color:inherit;font:inherit;cursor:pointer;background:#d8b26a0f;border:1px solid #d8b26a52;border-radius:12px;padding:9px 14px;font-size:14px}
+.rd-chip.is-on{background:#d8b26a33;border-color:#d8b26ae6;font-weight:600}
+.rd-chip-white{color:#1e1c18;background:#fbfaf7}
+.rd-chip-sepia{color:#3b2f20;background:#f5ead6}
+.rd-chip-dark{color:#e7e1d2;background:#11130f}
+.rd-note{opacity:.7;margin:6px 0 0;font-size:12.5px;line-height:1.7}
+.rd-open{align-items:center;gap:6px;display:inline-flex}
+.rd-surface .desk-mushaf{font-family:var(--rd-family,"Amiri", serif);font-size:var(--rd-size,23px);line-height:var(--rd-line,2.2);color:var(--rd-ink)}
+.rd-surface .desk-basmala{font-family:var(--rd-family,"Amiri", serif)}
+.rd-surface .desk-reader-scroll{background:0 0}
+body.quran-rd:not(.quran-rd-bare) .mq-page{background:#fbfaf7}
+body.quran-rd:not(.quran-rd-bare) .mq-page:has(.rd-surface.is-sepia){background:#f5ead6}
+body.quran-rd:not(.quran-rd-bare) .mq-page:has(.rd-surface.is-dark){background:#11130f}
+body.quran-rd:not(.quran-rd-bare) .mq-page>.rd-surface{margin-top:calc(env(safe-area-inset-top) + 44px);padding-top:0;padding-bottom:calc(env(safe-area-inset-bottom) + 96px)}
+
+/* with the bars up the page sits below the header and above the footer, so a
+   scrolled line is cut at the page's own edge and not against the bar */
+body.quran-rd:not(.quran-rd-bare) .mq-page { background: #fbfaf7; }
+body.quran-rd:not(.quran-rd-bare) .mq-page:has(.rd-surface.is-sepia) { background: #f5ead6; }
+body.quran-rd:not(.quran-rd-bare) .mq-page:has(.rd-surface.is-dark) { background: #11130f; }
+body.quran-rd:not(.quran-rd-bare) .mq-page > .rd-surface {
+  margin-top: calc(env(safe-area-inset-top) + 44px);
+  padding-top: 0;
+  padding-bottom: calc(env(safe-area-inset-bottom) + 96px);
+}
+
+/* ---------- the reading band ----------
+   the Quran page occupies 95% of the screen height exactly, in both states. with
+   the bars up they sit over the band's edges and the padding keeps the text out
+   from under them, so the band is the same 95% either way and no ayah is pinned
+   against an edge at any size. */
+body.quran-rd .mq-page > .rd-surface,
+body.quran-rd.quran-rd-bare .mq-page > .rd-surface,
+body.quran-rd:not(.quran-rd-bare) .mq-page > .rd-surface {
+  height: 95dvh;
+  max-height: 95dvh;
+  flex: none;
+  margin-top: 2.5dvh;
+}
+body.quran-rd.quran-rd-bare .mq-page > .rd-surface {
+  /* the air scales with the type: at the largest size a fixed em would leave the
+     first line's diacritics touching the edge of the band */
+  padding-top: calc(env(safe-area-inset-top) + var(--rd-size, 23px) * 1.15);
+  padding-bottom: calc(env(safe-area-inset-bottom) + var(--rd-size, 23px) * 1.15);
+}
+body.quran-rd:not(.quran-rd-bare) .mq-page > .rd-surface {
+  padding-top: calc(env(safe-area-inset-top) + 44px + var(--rd-size, 23px) * 0.9);
+  padding-bottom: calc(env(safe-area-inset-bottom) + 96px);
+}
+
+/* the footer sits over the band, so it is painted in the page's own colour: a
+   verse must never be visible through the controls that float on it */
+body.quran-rd .mq-top,
+body.quran-rd .mq-foot { position: relative; z-index: 3; }
+body.quran-rd:not(.quran-rd-bare) .mq-foot { background: #fbfaf7; }
+body:has(.rd-surface.is-sepia) .mq-foot { background: #f5ead6; }
+body:has(.rd-surface.is-dark) .mq-foot { background: #11130f; }

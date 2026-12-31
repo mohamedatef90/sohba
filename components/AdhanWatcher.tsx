@@ -1,12 +1,15 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { clock, dueAdhanEvents, type PrayerKey } from '@/lib/prayer';
-import { loadPlace } from '@/lib/place';
-import { loadPrefs } from '@/lib/prefs';
-import { alreadyFired, chime, getAdhanPrefs, markFired, notify, voiceFor, type AdhanPrefs } from '@/lib/adhan';
+import { loadPlace, subscribe as onPlace } from '@/lib/place';
+import { loadPrefs, subscribe as onPrefs } from '@/lib/prefs';
+import { answerBack } from '@/lib/back';
+import { isNative } from '@/lib/phone';
+import { alreadyFired, chime, minutesText, getAdhanPrefs, markFired, notify, voiceFor, type AdhanPrefs } from '@/lib/adhan';
 import { useLive } from './live';
+import { native, phoneRings, syncNative } from '@/lib/adhanNative';
 
-type Banner = { prayer: PrayerKey; title: string; body: string; kind: 'remind' | 'adhan'; blocked?: boolean };
+type Banner = { prayer: PrayerKey; title: string; body: string; kind: 'remind' | 'adhan'; phone: boolean };
 
 // watches the clock and sounds the reminder and the adhan while the app is open
 export default function AdhanWatcher() {
@@ -40,6 +43,33 @@ export default function AdhanWatcher() {
     };
   }, []);
 
+  // the phone's own alarms: handed over on open, whenever the app comes back to
+  // the front, and the moment the voice, the city or the method changes
+  useEffect(() => {
+    if (!isNative()) return;
+    const hand = () => void syncNative(new Date(), getAdhanPrefs());
+    const onShow = () => {
+      if (document.visibilityState === 'visible') hand();
+    };
+    hand();
+    window.addEventListener('sohba-adhan', hand);
+    document.addEventListener('visibilitychange', onShow);
+    const off = [onPlace(hand), onPrefs(hand)];
+    return () => {
+      window.removeEventListener('sohba-adhan', hand);
+      document.removeEventListener('visibilitychange', onShow);
+      off.forEach((fn) => fn());
+    };
+  }, []);
+
+  // MainActivity asks this before the back button does anything
+  useEffect(() => {
+    if (!isNative()) return;
+    const w = window as unknown as { sohbaBack?: () => string };
+    w.sohbaBack = () => answerBack(window.location.pathname);
+    return () => { delete w.sohbaBack; };
+  }, []);
+
   // also remembered here: with storage blocked, the late window must not repeat the adhan
   const sounded = useRef(new Set<string>());
 
@@ -52,17 +82,21 @@ export default function AdhanWatcher() {
       const voice = voiceFor(e.key, prefs);
       markFired(e.dayKey, e.what);
       if (e.kind === 'remind') {
-        chime();
-        const title = `أذان ${e.name} بعد ${prefs.offset} دقيقة`;
+        const title = `أذان ${e.name} بعد ${minutesText(prefs.offset)}`;
         const line = `${c.time} ${c.mer} · ${voice.name}`;
-        setBanner({ prayer: e.key, title, body: `${line} · التنبيه جوه الصفحة`, kind: 'remind' });
+        setBanner({ prayer: e.key, title, body: phoneRings() ? line : `${line} · التنبيه جوه الصفحة`, kind: 'remind', phone: phoneRings() });
+        // the phone's alarm already posted its own notification
+        if (phoneRings()) continue;
+        chime();
         void notify(title, `الميعاد ${c.time} ${c.mer}`).then((sent) => {
           if (sent) setBanner((b) => (b?.title === title ? { ...b, body: `${line} · وصلك إشعار` } : b));
         });
       } else {
+        setBanner({ prayer: e.key, title: `أذان ${e.name}`, body: `${voice.name} · ${c.time} ${c.mer}`, kind: 'adhan', phone: phoneRings() });
+        // the phone's own service is already playing it: do not sound it twice
+        if (phoneRings()) continue;
         void notify(`أذان ${e.name}`, `${voice.name} · ${c.time} ${c.mer}`);
         live.playAdhan(voice.id);
-        setBanner({ prayer: e.key, title: `أذان ${e.name}`, body: `${voice.name} · ${c.time} ${c.mer}`, kind: 'adhan' });
       }
     }
   }, [now, prefs, live]);
@@ -70,16 +104,15 @@ export default function AdhanWatcher() {
   if (!banner) return null;
   const startAdhan = () => {
     live.playAdhan(voiceFor(banner.prayer, prefs).id);
-    setBanner((b) => (b ? { ...b, blocked: false } : b));
   };
   return (
     <div className={`adhan-banner is-${banner.kind}`} dir="rtl" role="status">
       <div className="adhan-banner-text">
         <b>{banner.title}</b>
         <span>
-          {banner.kind === 'adhan' && live.adhanLoading
+          {!banner.phone && banner.kind === 'adhan' && live.adhanLoading
             ? 'بيحمّل الأذان… ثانية واحدة'
-            : banner.kind === 'adhan' && !live.adhanOn
+            : !banner.phone && banner.kind === 'adhan' && !live.adhanOn
               ? 'المتصفح منع الصوت من غير لمسة — دوس تشغيل'
               : banner.body}
         </span>
@@ -87,10 +120,13 @@ export default function AdhanWatcher() {
       {banner.kind === 'remind' && (
         <button className="adhan-banner-btn" type="button" onClick={startAdhan}>اسمع الأذان</button>
       )}
-      {banner.kind === 'adhan' && !live.adhanOn && !live.adhanLoading && (
+      {banner.kind === 'adhan' && banner.phone && (
+        <button className="adhan-banner-btn is-ghost" type="button" onClick={() => { void native()?.stop(); setBanner(null); }}>إيقاف</button>
+      )}
+      {banner.kind === 'adhan' && !banner.phone && !live.adhanOn && !live.adhanLoading && (
         <button className="adhan-banner-btn" type="button" onClick={startAdhan}>شغّل الأذان</button>
       )}
-      {banner.kind === 'adhan' && live.adhanOn && (
+      {banner.kind === 'adhan' && !banner.phone && live.adhanOn && (
         <button className="adhan-banner-btn is-ghost" type="button" onClick={live.stopAdhan}>إيقاف</button>
       )}
       <button className="adhan-banner-x" type="button" aria-label="إغلاق التنبيه" onClick={() => setBanner(null)}>✕</button>

@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { autoWindow } from '@/lib/autoTheme';
+import { BASE_PATH } from '@/lib/config';
 import { BOOT_SCRIPT, RESOLVED_KEY } from '@/lib/themeBoot';
 import { isNight, placeDay } from '@/lib/prayer';
 import { routeOf, tabOf } from '@/components/shellNav';
 
 /** the script as the browser runs it, over a fake page */
-function boot(store: Record<string, string> | 'throws', now: number, path = '/sohba/times/') {
+function boot(store: Record<string, string> | 'throws', now: number, path = `${BASE_PATH}/times/`) {
   const attrs: Record<string, string> = {};
   const classes: string[] = [];
   let bar = '';
@@ -89,7 +90,7 @@ describe('boot script', () => {
   });
 
   it('leaves data-route alone on a path that is not a screen', () => {
-    expect(boot({}, noon.getTime(), '/sohba/nothing/')).not.toHaveProperty('data-route');
+    expect(boot({}, noon.getTime(), `${BASE_PATH}/nothing/`)).not.toHaveProperty('data-route');
   });
 });
 

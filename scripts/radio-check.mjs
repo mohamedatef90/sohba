@@ -17,6 +17,7 @@ const pw = createRequire(path.resolve(deps, 'package.json'))('playwright');
 const OUT = path.join(import.meta.dirname, '..', 'out');
 const channels = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '..', 'data', 'channels.json'), 'utf8'));
 const ORIGIN = 'https://sohba.test';
+const PREFIX = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.woff2': 'font/woff2', '.json': 'application/json', '.svg': 'image/svg+xml', '.txt': 'text/plain', '.m3u8': 'application/vnd.apple.mpegurl', '.ts': 'video/mp2t', '.mp3': 'audio/mpeg' };
 
 const sound = fs.mkdtempSync(path.join(os.tmpdir(), 'sohba-radio-'));
@@ -37,7 +38,7 @@ async function open(route, { main = 'works', relay = 'works', refuse = false } =
   await ctx.route('**/*', async (r) => {
     const url = new URL(r.request().url());
     if (url.origin === ORIGIN) {
-      let f = path.join(OUT, decodeURIComponent(url.pathname).replace(/^\/sohba/, ''));
+      let f = path.join(OUT, decodeURIComponent(url.pathname).slice(PREFIX.length));
       if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html');
       return fs.existsSync(f) ? r.fulfill({ path: f, contentType: TYPES[path.extname(f)] }) : r.fulfill({ status: 404 });
     }
@@ -75,7 +76,7 @@ async function open(route, { main = 'works', relay = 'works', refuse = false } =
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(`${ORIGIN}/sohba/${route}/`);
+  await page.goto(`${ORIGIN}${PREFIX}/${route}/`);
   await page.waitForTimeout(800);
   const state = () => page.evaluate(() => {
     const bar = document.querySelector('.player-bar');

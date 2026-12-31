@@ -1,0 +1,43 @@
+/* the floating player, taken to the whole screen: black around the picture, the
+   channel badge and the buttons over it, and the picture as large as it goes
+   without cropping. leaving it puts the window back where it was. */
+.video-win.is-full {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  border-radius: 0;
+  background: #000;
+}
+.video-win.is-full .video-win-top {
+  position: absolute;
+  top: 0;
+  inset-inline: 0;
+  z-index: 2;
+  padding: calc(env(safe-area-inset-top) + 10px) 12px 14px;
+  background: linear-gradient(#000000b8 0%, #0000 100%);
+}
+.video-win.is-full .video-win-stage {
+  height: 100%;
+  max-height: none;
+  aspect-ratio: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+  border-radius: 0;
+  background: #000;
+  display: grid;
+  place-items: center;
+}
+.video-win.is-full .live-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+}

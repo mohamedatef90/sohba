@@ -178,9 +178,9 @@ export function setMethodId(m: MethodId) {
   emit();
 }
 
-const subscribe = (fn: () => void) => {
+export const subscribe = (fn: () => void) => {
   listeners.add(fn);
-  return () => listeners.delete(fn);
+  return () => { listeners.delete(fn); };
 };
 
 /** false until the stored values are in: on the server and while hydrating too */

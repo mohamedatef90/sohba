@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useEffect, useRef } from 'react';
 import type { ChapterData } from '@/lib/adhkarData';
-import { BASE_PATH } from '@/lib/config';
+import { dhikrSrc } from '@/lib/dhikrAudio';
 import { adhkarSourceLine } from '@/lib/shareImage';
 import { textHash } from '@/lib/mine/schemas';
 import FavButton from './mine/FavButton';
@@ -27,7 +27,7 @@ export function useDhikrSound(chapter: ChapterData) {
       const audio = chapter.items[i].audio;
       if (!audio) return;
       if (playing === `${chapter.name}-${i}`) pause();
-      else playDhikr({ key: `${chapter.name}-${i}`, label: chapter.name, sub: 'ذكر · حصن المسلم', src: `${BASE_PATH}/${audio}` });
+      else void dhikrSrc(audio).then((src) => playDhikr({ key: `${chapter.name}-${i}`, label: chapter.name, sub: 'ذكر · حصن المسلم', src }));
     },
   };
 }

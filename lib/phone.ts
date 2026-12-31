@@ -1,0 +1,40 @@
+'use client';
+// what the Android app does natively because its WebView does not: sharing,
+// saving a file, printing, filling the screen. see PhonePlugin.kt
+import { useSyncExternalStore } from 'react';
+import { registerPlugin } from '@capacitor/core';
+
+type SohbaPhone = {
+  share(o: { text: string } | { files: PhoneFile[] }): Promise<void>;
+  save(o: PhoneFile): Promise<{ saved: boolean }>;
+  print(o: { name: string; paper: string }): Promise<void>;
+  fullscreen(o: { on: boolean }): Promise<void>;
+};
+type PhoneFile = { name: string; mime: string; data: string };
+
+/** true only inside the Android app, where the native side exists */
+export function isNative() {
+  if (typeof window === 'undefined') return false;
+  const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+  return Boolean(cap?.isNativePlatform?.());
+}
+
+const never = () => () => {};
+/** the same answer for a screen: false in the prerendered page and while hydrating */
+export const useNative = () => useSyncExternalStore(never, isNative, () => false);
+
+let cached: SohbaPhone | null = null;
+export function phone(): SohbaPhone | null {
+  if (!isNative()) return null;
+  cached = cached ?? registerPlugin<SohbaPhone>('SohbaPhone');
+  return cached;
+}
+
+/** a file as the bridge carries it */
+export async function phoneFile(file: File): Promise<PhoneFile> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let raw = '';
+  // in pieces: one call with every byte is too many arguments
+  for (let i = 0; i < bytes.length; i += 0x8000) raw += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return { name: file.name, mime: file.type || 'application/octet-stream', data: btoa(raw) };
+}

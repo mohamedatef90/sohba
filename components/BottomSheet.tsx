@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { onBack } from '@/lib/back';
 import { dragCloses } from './shellNav';
 
 const FOCUSABLE = 'button:not(:disabled), a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
@@ -53,6 +54,7 @@ export default function BottomSheet({
     };
     // capture: a sheet closes before anything behind it hears Escape
     document.addEventListener('keydown', onKey, true);
+    const offBack = onBack(() => close.current());
 
     const vv = window.visualViewport;
     const follow = () => {
@@ -67,6 +69,7 @@ export default function BottomSheet({
 
     return () => {
       document.removeEventListener('keydown', onKey, true);
+      offBack();
       vv?.removeEventListener('resize', follow);
       vv?.removeEventListener('scroll', follow);
       if (--locks === 0) document.body.classList.remove('has-sheet');

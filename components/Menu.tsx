@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
+import { useBack } from '@/lib/back';
 import BottomSheet from './BottomSheet';
 import { usePhone } from './usePhone';
 
@@ -68,6 +69,8 @@ export default function Menu({
   }, [open, anchor, width, phone]);
 
   const placed = box !== null;
+  // on a phone it is a sheet, which answers back itself
+  useBack(open && !phone, onClose);
   useEffect(() => {
     if (!open || !placed || phone) return;
     const el = layer.current?.querySelector<HTMLElement>('input, [aria-selected="true"], button');

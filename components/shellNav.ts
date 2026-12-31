@@ -11,6 +11,7 @@ export const isTabRoot = (path: string) => (TAB_ROOTS as readonly string[]).incl
     a topic or a dua list is part of the topics screen */
 export const sectionOf = (path: string) => {
   if (path.startsWith('/adhkar/')) return '/adhkar';
+  if (path === '/adhan') return '/settings';
   return path.startsWith('/topics/') || path === '/quran-duas' || path === '/hadith-duas' ? '/topics' : path;
 };
 
