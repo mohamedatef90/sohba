@@ -108,7 +108,7 @@ const Surah = memo(function Surah({ n, at, layout, hidden, onFlow }: {
   );
 });
 
-export type ReadingHandle = { next: () => void; prev: () => void; open: (surah: number, ayah: number) => void };
+export type ReadingHandle = { open: (surah: number, ayah: number) => void };
 type Spot = { surah: number; anchor: Anchor };
 
 // the very screen he left, inside the printed page that is his saved place. the
@@ -137,13 +137,15 @@ const leftAt = (page: number): Spot | null => {
  * left. The printed page number follows the text, so his place is one place in
  * both ways of reading.
  */
-export default function MushafReading({ page, prefs, onPage, onSurah, onBars, ref }: {
+export default function MushafReading({ page, prefs, onPage, onSurah, onBars, onRead, ref }: {
   page: number;
   prefs: ReaderPrefs;
   /** the printed page the screen opens, when turning reaches another one */
   onPage: (page: number) => void;
   onSurah: (surah: number) => void;
   onBars: () => void;
+  /** he turned from the page itself, not from the tools */
+  onRead: () => void;
   ref?: Ref<ReadingHandle>;
 }) {
   const [spot, setSpot] = useState<Spot>(() => opens(page));
@@ -223,9 +225,8 @@ export default function MushafReading({ page, prefs, onPage, onSurah, onBars, re
     if (!to) { place(0, true); return; }
     settle(way * surface.current!.clientWidth, () => { keepSpot(pageOfAyah(to.surah, to.anchor.a), to); show(to.surah, to.anchor); });
   };
+  const read = (way: 1 | -1) => { onRead(); turn(way); };
   useImperativeHandle(ref, () => ({
-    next: () => turn(1),
-    prev: () => turn(-1),
     open: (surah, ayah) => show(surah, { a: ayah, part: 0 }),
   }));
 
@@ -269,7 +270,7 @@ export default function MushafReading({ page, prefs, onPage, onSurah, onBars, re
     touched.current = Date.now();
     const [t0, x0] = d.trail[0];
     const way = dragEnd(x - d.x, (x - x0) / Math.max(16, e.timeStamp - t0), surface.current!.clientWidth);
-    if (way && beside(way === 'next' ? 1 : -1)) turn(way === 'next' ? 1 : -1);
+    if (way && beside(way === 'next' ? 1 : -1)) read(way === 'next' ? 1 : -1);
     else place(0, true);
   };
   // a mouse; a finger was already answered above
@@ -279,8 +280,8 @@ export default function MushafReading({ page, prefs, onPage, onSurah, onBars, re
   };
   const tapAt = (x: number) => {
     const at = x / surface.current!.clientWidth;
-    if (at < 0.3) turn(1);
-    else if (at > 0.7) turn(-1);
+    if (at < 0.3) read(1);
+    else if (at > 0.7) read(-1);
     else onBars();
   };
 

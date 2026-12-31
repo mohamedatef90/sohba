@@ -61,3 +61,5 @@ body.quran-rd .mq-top, body.quran-rd .mq-foot { position: relative; z-index: 1; 
 body.quran-rd .mq-top::before { content: ''; position: absolute; z-index: -1; inset: calc(-1 * env(safe-area-inset-top)) 0 0; background: inherit; }
 body.quran-rd[data-theme='night'] .mq-top, body.quran-rd[data-theme='night'] .mq-foot { background: #10172a; }
 body.quran-rd[data-theme='day'] .mq-top, body.quran-rd[data-theme='day'] .mq-foot { background: #f6f8f1; }
+.mq-btn.mq-out { width: auto; padding-inline: 12px; font-size: calc(13.5px * var(--type-scale)); font-weight: 600; white-space: nowrap; }
+body.quran-rd .mq-play { flex: 1; justify-content: center; }

@@ -19,7 +19,7 @@ import MushafTools from './MushafTools';
 import { useReading, type Pos } from './useReading';
 import MushafReading, { type ReadingHandle } from './MushafReading';
 import ReaderSheet from './ReaderSheet';
-import { DEFAULTS, READER_EVENT, isReading, readPrefs, savePrefs, type ReaderPrefs } from '@/lib/readerPrefs';
+import { DEFAULTS, READER_EVENT, opensReading, readPrefs, savePrefs, type ReaderPrefs } from '@/lib/readerPrefs';
 import { juzOfAyah } from '@/lib/mushafNav';
 import { BOOKMARKS } from '@/lib/mine/schemas';
 import { useCollection } from '@/lib/mine/use';
@@ -214,26 +214,6 @@ function QuranDesk() {
   const [tools, setTools] = useState(false);
   const [fs, setFs] = useState(false);
   useFullScreen(fs);
-  // the reading mode: its own prefs, its own sheet, and the bars put away by
-  // default so the page has the whole screen
-  const [prefs, setPrefs] = useState<ReaderPrefs>(DEFAULTS);
-  const [sheet, setSheet] = useState(false);
-  const [bars, setBars] = useState(false);
-  const reading = isReading(prefs);
-  useEffect(() => {
-    setPrefs(readPrefs());
-    const sync = () => setPrefs(readPrefs());
-    window.addEventListener(READER_EVENT, sync);
-    return () => window.removeEventListener(READER_EVENT, sync);
-  }, []);
-  useEffect(() => {
-    document.body.classList.toggle('quran-rd', reading);
-    document.body.classList.toggle('quran-rd-bare', reading && !bars);
-    return () => {
-      document.body.classList.remove('quran-rd');
-      document.body.classList.remove('quran-rd-bare');
-    };
-  }, [reading, bars]);
   const surah = SURAHS.find((s) => s.n === current) ?? SURAHS[0];
   const pageOpens = firstAyahOfPage[page];
 
@@ -301,14 +281,22 @@ function QuranMob() {
   const [tools, setTools] = useState(false);
   const [fs, setFs] = useState(false);
   useFullScreen(fs);
-  // the reading mode: its own prefs, its own sheet, and the bars put away by
-  // default so the page has the whole screen
+  // the mushaf is what this screen opens on, always. the reading mode is a place
+  // he goes into and comes out of, so it is never remembered: only its look is
+  const [reading, setReading] = useState(false);
   const [prefs, setPrefs] = useState<ReaderPrefs>(DEFAULTS);
   const [sheet, setSheet] = useState(false);
   const [bars, setBars] = useState(false);
-  const reading = isReading(prefs);
+  const readAs = (on: boolean) => {
+    setFs(false);
+    // the tools are there on the way in, with the way out; the first turn puts them away
+    setBars(on);
+    setReading(on);
+  };
+  useBack(reading && !wide, () => readAs(false));
   useEffect(() => {
     setPrefs(readPrefs());
+    if (opensReading()) readAs(true);
     const sync = () => setPrefs(readPrefs());
     window.addEventListener(READER_EVENT, sync);
     return () => window.removeEventListener(READER_EVENT, sync);
@@ -403,9 +391,15 @@ function QuranMob() {
   return (
     <div className={`mq${fs ? ' is-fs' : ''}${bare ? ' is-bare' : ''}`}>
       <div className="mq-top">
-        <Link href="/" className="nav-back" aria-label="رجوع للرئيسية">
-          <IconChevron className="nav-back-ico" />
-        </Link>
+        {reading ? (
+          <button type="button" className="nav-back" onClick={() => readAs(false)} aria-label="رجوع للمصحف">
+            <IconChevron className="nav-back-ico" />
+          </button>
+        ) : (
+          <Link href="/" className="nav-back" aria-label="رجوع للرئيسية">
+            <IconChevron className="nav-back-ico" />
+          </Link>
+        )}
         <div className="mq-title">
           <h1 className="sr-only">المصحف</h1>
           <SurahPicker surahs={SURAHS} value={surah.n} onPick={openSurah} note={<>الجزء <bdi className="mock-num">{arabicDigits(juz)}</bdi> · <Count n={surah.verses} forms={FORMS.ayah} /></>} />
@@ -417,7 +411,7 @@ function QuranMob() {
       <div className="mq-page" onClick={tapAround}>
         {/* a wide screen has its own reader: this one stays empty there */}
         {!wide && reading ? (
-          <MushafReading ref={reader} page={page} prefs={prefs} onPage={turnByHand} onSurah={setCurrent} onBars={() => setBars((v) => !v)} />
+          <MushafReading ref={reader} page={page} prefs={prefs} onPage={turnByHand} onSurah={setCurrent} onBars={() => setBars((v) => !v)} onRead={() => setBars(false)} />
         ) : !wide ? (
           <MushafPageView phone page={page} pos={pos} flag={flag} marked={marked} onPage={turnByHand} onAyah={tapAyah} onSurah={onSurahOnPage} fs={fs} />
         ) : null}
@@ -431,9 +425,11 @@ function QuranMob() {
           </div>
         ) : (
           <div className="mq-controls">
-            <button type="button" className="mq-btn" onClick={() => (reader.current ? reader.current.prev() : turn(Math.max(1, page - 1)))} disabled={!reading && page <= 1} aria-label="الصفحة السابقة">
-              <IconChevron className="mq-prev" />
-            </button>
+            {reading ? null : (
+              <button type="button" className="mq-btn" onClick={() => turn(Math.max(1, page - 1))} disabled={page <= 1} aria-label="الصفحة السابقة">
+                <IconChevron className="mq-prev" />
+              </button>
+            )}
             <button type="button" className="mq-btn mq-count mx-count" onClick={() => setTools(true)} aria-haspopup="dialog" title="أدوات المصحف">
               <IconTune className="mx-tune" />
               <span className="sr-only">صفحة</span> <bdi className="mock-num">{arabicDigits(page)}</bdi>
@@ -446,16 +442,22 @@ function QuranMob() {
               <IconPlay />
               <span>اسمع الصفحة</span>
             </button>
-            <button type="button" className="mq-btn" onClick={() => (reader.current ? reader.current.next() : turn(Math.min(TOTAL_PAGES, page + 1)))} disabled={!reading && page >= TOTAL_PAGES} aria-label="الصفحة التالية">
-              <IconChevron />
-            </button>
-            <button type="button" className="mq-btn" onClick={() => setFs((v) => !v)} aria-pressed={fs} aria-label={fs ? 'خروج من ملء الشاشة' : 'المصحف في ملء الشاشة'}>
-              {fs ? <IconShrink /> : <IconExpand />}
-            </button>
+            {reading ? null : (
+              <button type="button" className="mq-btn" onClick={() => turn(Math.min(TOTAL_PAGES, page + 1))} disabled={page >= TOTAL_PAGES} aria-label="الصفحة التالية">
+                <IconChevron />
+              </button>
+            )}
+            {reading ? (
+              <button type="button" className="mq-btn mq-out" onClick={() => readAs(false)}>المصحف</button>
+            ) : (
+              <button type="button" className="mq-btn" onClick={() => setFs((v) => !v)} aria-pressed={fs} aria-label={fs ? 'خروج من ملء الشاشة' : 'المصحف في ملء الشاشة'}>
+                {fs ? <IconShrink /> : <IconExpand />}
+              </button>
+            )}
           </div>
         )}
       </div>
-      {sheet ? <ReaderSheet prefs={prefs} onChange={(patch) => setPrefs(savePrefs(patch))} onClose={() => setSheet(false)} /> : null}
+      {sheet ? <ReaderSheet reading={reading} onMode={readAs} prefs={prefs} onChange={(patch) => setPrefs(savePrefs(patch))} onClose={() => setSheet(false)} /> : null}
       {tools && !wide ? <MushafTools page={page} surah={surah.n} pos={pos} onClose={() => setTools(false)} onTurn={turnByHand} onOpen={(p, mark, reading) => { clearPageStop(); open(p, mark, reading); if (mark && reader.current) { const [s, a] = mark.split(':').map(Number); reader.current.open(s, a); } }} /> : null}
     </div>
   );
