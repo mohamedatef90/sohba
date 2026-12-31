@@ -53,7 +53,7 @@ Two things to tell the person:
 
 | Setting | Value |
 |---|---|
-| Repository | `mohamedatefdesign/sohba` |
+| Repository | `mohamedatef90/sohba` |
 | Production branch | `main` |
 | Root directory | `./` |
 | Framework preset | Next.js |
