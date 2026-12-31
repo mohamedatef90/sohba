@@ -183,8 +183,10 @@ export function skyPhase(now: Date, day: Day): SkyPhase {
   if (m < day.sunrise) return { kind: 'dawn', label: 'وقت الفجر' };
   if (m < day.sunrise + SUNRISE_WINDOW) return { kind: 'sunrise', label: 'وقت الشروق' };
   // the bright hours keep one sky and are named by the prayer that has passed
-  if (m < day.asr) return { kind: 'noon', label: m < day.dhuhr ? 'وقت الضحى' : 'بعد الظهر' };
-  if (m < day.maghrib - DUSK_WINDOW) return { kind: 'afternoon', label: 'بعد العصر' };
+  // in a short winter day asr can fall inside the sunset stretch: sunset wins
+  const turns = day.maghrib - DUSK_WINDOW;
+  if (m < Math.min(day.asr, turns)) return { kind: 'noon', label: m < day.dhuhr ? 'وقت الضحى' : 'بعد الظهر' };
+  if (m < turns) return { kind: 'afternoon', label: 'بعد العصر' };
   if (m < day.maghrib) return { kind: 'sunset', label: 'قبل الغروب' };
   if (m < day.isha) return { kind: 'afterMaghrib', label: 'بعد المغرب' };
   return { kind: 'night', label: 'بعد العشاء' };
@@ -251,8 +253,12 @@ export function dueAdhanEvents(
 /** The hijri date is a calculation, so it says so wherever it is shown. */
 export const HIJRI_TAG = 'تقديري';
 
+/** in the digits the gregorian date beside it is written in */
+export const hijriDate = (day: Day, year = true) =>
+  `${day.hijriDay} ${day.hijriMonth}${year ? ` ${day.hijriYear}` : ''}`.replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
+
 export function hijriLabel(day: Day) {
-  return `${day.weekday} ${day.hijriDay} ${day.hijriMonth} ${day.hijriYear} · ${HIJRI_TAG}`;
+  return `${day.weekday} ${hijriDate(day)} · ${HIJRI_TAG}`;
 }
 
 export function greeting(now: Date) {

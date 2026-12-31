@@ -1,8 +1,12 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
+import { routeOf } from './shellNav';
 import { CitySheet } from './Grouped';
 import { CITIES, decline, hasChosen, placeFromCoords, setPlace, usePlace } from '@/lib/place';
+
+/** the screens the answer changes: the question waits for one of them */
+const ASKED_ON = ['/', '/times', '/qibla', '/night', '/fasting', '/ramadan', '/friday'];
 
 /** Asked once, on the first visit, with the reason in one line. */
 export function PlaceBar() {
@@ -21,11 +25,11 @@ export function PlaceBar() {
 
   // asked once, and never again: once a city is chosen the strip is gone and
   // the page starts at its content. changing the city lives in الإعدادات
-  if (ready) return null;
+  if (ready || !ASKED_ON.includes(routeOf(pathname))) return null;
 
   const ask = () => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      setNote('المتصفح مش بيدّي موقع. اختار مدينتك من القايمة.');
+      setNote('مش قادرين نعرف الموقع من هنا. اختار مدينتك من القايمة.');
       return;
     }
     setBusy(true);
@@ -74,7 +78,7 @@ export function PlaceBar() {
     <div className="place-bar" dir="rtl">
       <div className="place-bar-text">
         <b>نحسب المواقيت لمكانك؟</b>
-        <span>بنستخدم موقعك على جهازك بس، ومش بيتبعت لأي حد.</span>
+        <span>المواقيت بتتحسب على جهازك. اللي بيتبعت مكان تقريبي (حوالي ١٠ كم) لخدمة الطقس بس.</span>
       </div>
       <div className="place-bar-actions">
         <button type="button" className="place-btn is-main" onClick={ask} disabled={busy}>

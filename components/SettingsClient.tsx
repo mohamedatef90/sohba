@@ -1,12 +1,15 @@
 'use client';
+import Link from 'next/link';
 import { Fragment, useEffect, useLayoutEffect, useState } from 'react';
 import { APP } from '@/lib/config';
 import { CITIES, usePlace, setPlace } from '@/lib/place';
 import { FONT_OPTIONS, METHOD_OPTIONS, THEME_OPTIONS, TYPE_OPTIONS, useFontId, setFontId, useMethodId, setMethodId, useName, setName, useThemeId, setThemeId, useThemeAuto, setThemeAuto, useTypeId, setTypeId } from '@/lib/prefs';
-import { ADHAN_CHOICES, ADHAN_LIMIT, DEFAULT_PREFS, primeChime, getAdhanPrefs, setAdhanPrefs, type AdhanPrefs, type AdhanVoice } from '@/lib/adhan';
+import { ADHAN_CHOICES, ADHAN_LIMIT, DEFAULT_PREFS, minutesText, primeChime, getAdhanPrefs, setAdhanPrefs, type AdhanPrefs, type AdhanVoice } from '@/lib/adhan';
+import { useNative } from '@/lib/phone';
 import { RECITERS, useLive } from './live';
 import Screen from './Screen';
 import NavBar from './NavBar';
+import { IconChevron } from './icons';
 import { Choice, CityRow, Group, Switch } from './Grouped';
 import ReciterPicker from './ReciterPicker';
 import { PhotoField, PhotoRow } from './PhotoPicker';
@@ -131,11 +134,13 @@ function TryAdhan({ label, voices, chosen, className }: { label: string; voices:
   );
 }
 
+const useAdhanNote = () => (useNative() ? 'الأذان بيرن حتى والتطبيق مقفول. «إعدادات الموبايل» فيها الأذونات اللي محتاجها.' : ADHAN_LIMIT);
+
 function AdhanField() {
   const { prefs, patch, toggle } = useAdhan();
   return (
     <div className="set-field">
-      <span className="set-label"><b>تنبيه الأذان</b><i>{ADHAN_LIMIT}</i></span>
+      <span className="set-label"><b>تنبيه الأذان</b><i>{useAdhanNote()}</i></span>
       <div className="set-inline">
         <button
           type="button"
@@ -148,7 +153,7 @@ function AdhanField() {
           {prefs.on ? 'مُشغَّل' : 'مُوقَف'}
         </button>
         <select className="set-select set-select-sm" value={prefs.offset} onChange={(e) => patch({ offset: Number(e.target.value) })} aria-label="التنبيه قبل الأذان">
-          {[0, 5, 10, 15].map((m) => <option key={m} value={m}>{m === 0 ? 'بلا تنبيه مسبق' : `قبل الأذان بـ ${m} دقائق`}</option>)}
+          {[0, 5, 10, 15].map((m) => <option key={m} value={m}>{m === 0 ? 'بلا تنبيه مسبق' : `قبل الأذان بـ ${minutesText(m)}`}</option>)}
         </select>
       </div>
       {ADHAN_CHOICES.map(({ key, label, voices }) => (
@@ -248,18 +253,20 @@ function ThemeField() {
 }
 
 function Note({ card }: { card?: boolean }) {
+  const nativeApp = useNative();
   return (
     <p className={`set-note${card ? ' note-card' : ''}`}>
-      كل ما في هذه الصفحة محفوظ على جهازك وحده — لا حساب ولا سيرفر. مسح بيانات المتصفح يمسحه.
+      كل ما في هذه الصفحة محفوظ على جهازك وحده — لا حساب ولا سيرفر. {nativeApp ? 'حذف التطبيق يمسحه.' : 'مسح بيانات المتصفح يمسحه.'}
     </p>
   );
 }
 
 const OFFSETS = [0, 5, 10, 15];
-const offsetLabel = (m: number) => (m === 0 ? 'بلا تنبيه مسبق' : `قبل الأذان بـ ${m} دقائق`);
+const offsetLabel = (m: number) => (m === 0 ? 'بلا تنبيه مسبق' : `قبل الأذان بـ ${minutesText(m)}`);
 
 /** the same settings as inset grouped lists, the way a phone lists them */
 function PhoneFields() {
+  const nativeApp = useNative();
   const name = useName();
   const [typed, setTyped] = useState('');
   useEffect(() => setTyped(name), [name]);
@@ -294,7 +301,7 @@ function PhoneFields() {
 
       <PageColourGroup />
 
-      <Group label="الأذان" note={ADHAN_LIMIT}>
+      <Group label="الأذان" note={useAdhanNote()}>
         <Switch label="تنبيه الأذان" on={prefs.on} onToggle={toggle} />
         {ADHAN_CHOICES.map(({ key, label, voices }) => (
           <Fragment key={key}>
@@ -313,6 +320,7 @@ function PhoneFields() {
             {OFFSETS.map((m) => <option key={m} value={m}>{offsetLabel(m)}</option>)}
           </select>
         </label>
+        {nativeApp ? <Link className="grp-row" href="/adhan"><span className="grp-text"><b>إعدادات الموبايل</b></span><IconChevron className="grp-chev" /></Link> : null}
       </Group>
 
       <Group label="المظهر" note="الشكل بس — نفس التخطيط والأحجام، ألوان وخلفية مختلفة">

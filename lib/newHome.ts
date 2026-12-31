@@ -49,11 +49,12 @@ export function noticeBoot(restore: boolean, moved: boolean): string {
   if (restore) {
     return `
   try {
-    var has = !!localStorage.getItem('${RESTORE_DISMISSED}'), skip = ${JSON.stringify(NOT_DATA)};
+    var has = typeof Capacitor !== 'undefined' || !!localStorage.getItem('${RESTORE_DISMISSED}'), skip = ${JSON.stringify(NOT_DATA)};
     for (var i = 0; !has && i < localStorage.length; i++) {
       var k = localStorage.key(i);
       if (k && k.indexOf('sohba.') === 0 && skip.indexOf(k) < 0) has = true;
     }
+    // the Android app has no old address to come from (Capacitor is there first)
     if (!has) b.setAttribute('data-restore', '');
   } catch (e) {}
 `;

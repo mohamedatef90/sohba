@@ -99,10 +99,10 @@ function Converter() {
         <button type="button" className={`mob-seg-opt${way === 'h' ? ' is-on' : ''}`} aria-pressed={way === 'h'} onClick={() => setWay('h')}>هجري لميلادي</button>
       </div>
       <section className="set-card calc-card">
-        {!supported ? <p className="calc-text">المتصفح ده مفيهوش تقويم أم القرى، فمش هنقدر نحوّل.</p> : way === 'g' ? <FromGregorian /> : <FromHijriForm />}
+        {!supported ? <p className="calc-text">الجهاز ده مفيهوش تقويم أم القرى، فمش هنقدر نحوّل.</p> : way === 'g' ? <FromGregorian /> : <FromHijriForm />}
       </section>
       <p className="calc-small calc-card">
-        الحساب بتقويم أم القرى اللي جوه المتصفح. التاريخ الهجري تقديري، وبداية الشهور بتتأكد بإعلان الرؤية وممكن تختلف يوم. «النهاردة» بتوقيت {ready ? placeLabel() : 'المكان المختار'}.
+        الحساب بتقويم أم القرى اللي جوه الجهاز. التاريخ الهجري تقديري، وبداية الشهور بتتأكد بإعلان الرؤية وممكن تختلف يوم. «النهاردة» بتوقيت {ready ? placeLabel() : 'المكان المختار'}.
       </p>
     </>
   );

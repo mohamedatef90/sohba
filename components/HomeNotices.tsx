@@ -4,6 +4,7 @@
 import { useLayoutEffect, useState } from 'react';
 import Link from 'next/link';
 import { MOVED_LATER, MOVED_TO, OFFER_RESTORE, RESTORE_DISMISSED, movedDue, restoreDue } from '@/lib/newHome';
+import { isNative } from '@/lib/phone';
 import { usePlace } from '@/lib/place';
 import { exportNow } from './mine/Backup';
 import { Alert } from './mine/common';
@@ -28,7 +29,7 @@ function useShown(attr: string, due: (s: Storage) => boolean) {
 
 /** the new address, on an empty first visit */
 function Restore() {
-  useShown('data-restore', restoreDue);
+  useShown('data-restore', (s) => !isNative() && restoreDue(s));
   return (
     <div className="set-card my-glass home-note is-restore">
       <Link className="home-note-line" href="/settings#backup">كنت بتستخدم صُحبة على العنوان القديم؟ رجّع نسختك الاحتياطية</Link>

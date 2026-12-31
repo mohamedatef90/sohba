@@ -1,6 +1,6 @@
 'use client';
 import { APP } from '@/lib/config';
-import { clock, getDay } from '@/lib/prayer';
+import { hijriDate, clock, getDay } from '@/lib/prayer';
 import { fridayOf, getChecks, NO_CHECKS, subscribeChecks, toggleCheck } from '@/lib/friday';
 import { placeDate } from '@/lib/time';
 import { useNow } from '@/lib/useNow';
@@ -89,7 +89,7 @@ function FridayDesk() {
       <header className="desk-b-head">
         <div className="desk-b-head-text">
           <h1>يوم الجمعة</h1>
-          <p>{f ? `${f.date.toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' })} · ${f.day.hijriDay} ${f.day.hijriMonth} ${f.day.hijriYear} · تقديري · ${placeLabel()}` : placeLabel()}</p>
+          <p>{f ? `${f.date.toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' })} · ${hijriDate(f.day)} · تقديري · ${placeLabel()}` : placeLabel()}</p>
         </div>
       </header>
       <div className="desk-friday-grid">

@@ -57,10 +57,11 @@ export async function refreshWeather(force = false): Promise<Weather | null> {
   const held = readWeather();
   if (!force && held && Date.now() - held.at < FRESH_MS) return held;
 
+  // one decimal is about 10 km: enough for a sky, and not where he is
   const { lat, lon } = getPlace();
   const url =
     'https://api.open-meteo.com/v1/forecast' +
-    `?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}` +
+    `?latitude=${lat.toFixed(1)}&longitude=${lon.toFixed(1)}` +
     '&current=weather_code,is_day&timezone=auto&forecast_days=1';
 
   try {
