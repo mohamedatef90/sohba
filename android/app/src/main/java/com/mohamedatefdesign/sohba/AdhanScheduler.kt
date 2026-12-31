@@ -9,9 +9,9 @@ import android.util.Log
 import org.json.JSONArray
 
 /**
- * Arms the adhan with AlarmManager.setAlarmClock: the same class of alarm the
- * clock app uses, so it survives Doze and battery saving. Anything weaker can
- * arrive an hour late on Android 12 and later.
+ * Arms the adhan with AlarmManager.setExactAndAllowWhileIdle: exact, and it
+ * fires in Doze. Not setAlarmClock: the system shows that one as an alarm, with
+ * a clock in the status bar and the next prayer as the phone's "next alarm".
  *
  * The stored plan is about a year long, but only the next WINDOW_MS is armed.
  * Every alarm that fires tops the window up, so the adhan goes on without the
@@ -40,16 +40,20 @@ object AdhanScheduler {
 
     private fun fireIntent(ctx: Context) = Intent(ctx, AdhanReceiver::class.java).setAction(ACTION_FIRE)
 
-    private fun set(ctx: Context, code: Int, at: Long, fire: Intent) {
-        val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        val show = PendingIntent.getActivity(
-            ctx, 0, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), flags
+    private fun set(ctx: Context, code: Int, at: Long, fire: Intent, whileIdle: Boolean = true) {
+        val op = PendingIntent.getBroadcast(
+            ctx, code, fire, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        alarmManager(ctx).setAlarmClock(
-            AlarmManager.AlarmClockInfo(at, show),
-            PendingIntent.getBroadcast(ctx, code, fire, flags)
-        )
+        if (whileIdle) alarmManager(ctx).setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, op)
+        else alarmManager(ctx).setExact(AlarmManager.RTC_WAKEUP, at, op)
     }
+
+    /**
+     * Before Android 12 a dozing phone lets an app through once in nine minutes:
+     * a reminder closer than that would hold the adhan itself back. There the
+     * reminder waits for the phone to wake, and AdhanReceiver drops a late one.
+     */
+    private fun remindWhileIdle(offset: Int) = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S || offset >= 10
 
     /** takes back what is still ahead. one that is due now is on its way: leave it */
     private fun disarm(ctx: Context, now: Long) {
@@ -101,7 +105,7 @@ object AdhanScheduler {
                 armed.put(JSONArray().put(at).put("adhan"))
                 val before = at - offset * 60_000L
                 if (offset > 0 && before > now) {
-                    set(ctx, codeFor(before, "remind"), before, fire().putExtra("kind", "remind"))
+                    set(ctx, codeFor(before, "remind"), before, fire().putExtra("kind", "remind").putExtra("adhanAt", at), remindWhileIdle(offset))
                     armed.put(JSONArray().put(before).put("remind"))
                 }
             }

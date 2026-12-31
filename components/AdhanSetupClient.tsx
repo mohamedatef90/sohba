@@ -116,8 +116,8 @@ function Phone() {
     setBusy(true);
     void p
       ?.test({ seconds: 30, voice: v.id, voiceName: v.name, prayer: 'dhuhr' })
-      .then((r) => setNote(r.armed ? 'المنبه اتظبط. اقفل الشاشة واستنى نص دقيقة.' : 'أندرويد رفض المنبه الدقيق. افتح «المنبهات الدقيقة» الأول.'))
-      .catch(() => setNote('المنبه ما اتظبطش. جرّب تاني.'))
+      .then((r) => setNote(r.armed ? 'الأذان اتظبط. اقفل الشاشة واستنى نص دقيقة.' : 'أندرويد رفض المنبه الدقيق. افتح «المنبهات الدقيقة» الأول.'))
+      .catch(() => setNote('الأذان ما اتظبطش. جرّب تاني.'))
       .finally(() => setBusy(false));
   };
 

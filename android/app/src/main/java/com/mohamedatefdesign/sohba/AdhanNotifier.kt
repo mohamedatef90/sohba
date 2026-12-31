@@ -93,7 +93,12 @@ object AdhanNotifier {
         nm.notify(REMINDER_NOTIFICATION_ID, n)
     }
 
-    private fun minutesText(n: Int) = if (n in 3..10) "$n دقايق" else "$n دقيقة"
+    private fun minutesText(n: Int) = when (n) {
+        1 -> "دقيقة"
+        2 -> "دقيقتين"
+        in 3..10 -> "$n دقايق"
+        else -> "$n دقيقة"
+    }
 
     /** the year of stored times is nearly over: only the app can work out more */
     fun planEnding(ctx: Context) {

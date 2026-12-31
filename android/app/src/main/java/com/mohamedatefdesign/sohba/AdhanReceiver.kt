@@ -14,7 +14,9 @@ class AdhanReceiver : BroadcastReceiver() {
 
         AdhanNotifier.createChannels(context)
         if (intent.getStringExtra("kind") == "remind") {
-            AdhanNotifier.reminder(context, prayer, intent.getIntExtra("minutes", 0), voiceName)
+            // held back by a sleeping phone: say the minutes that are really left, or nothing
+            val left = (intent.getLongExtra("adhanAt", 0L) - System.currentTimeMillis() + 30_000L) / 60_000L
+            if (left > 0) AdhanNotifier.reminder(context, prayer, left.toInt(), voiceName)
         } else {
             val svc = Intent(context, AdhanService::class.java)
                 .putExtra("prayer", prayer)
