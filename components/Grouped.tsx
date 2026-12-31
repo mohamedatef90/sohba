@@ -1,5 +1,7 @@
 'use client';
 import { useState, type ReactNode } from 'react';
+import { fixLocation, locate, MISS_TEXT, useLocating } from '@/lib/locate';
+import { useNative } from '@/lib/phone';
 import { CITIES, setPlace, usePlace } from '@/lib/place';
 import BottomSheet from './BottomSheet';
 import { IconCheck, IconChevron } from './icons';
@@ -35,10 +37,32 @@ export function Choice({ title, note, extra, on, onPick }: { title: ReactNode; n
   );
 }
 
+/** why the location did not come, and in the app the phone screen that fixes it */
+export function LocateNote() {
+  const { miss } = useLocating();
+  const inApp = useNative();
+  if (!miss) return null;
+  return (
+    <div className="place-note" role="status">
+      {MISS_TEXT[miss]}
+      {inApp && (miss === 'off' || miss === 'denied') ? (
+        <button type="button" className="place-btn" onClick={() => fixLocation(miss)}>{miss === 'off' ? 'افتح الموقع' : 'إعدادات التطبيق'}</button>
+      ) : null}
+    </div>
+  );
+}
+
 export function CitySheet({ onClose }: { onClose: () => void }) {
   const place = usePlace();
+  const { busy } = useLocating();
   return (
     <BottomSheet title="المدينة" onClose={onClose}>
+      <div className="place-here">
+        <button type="button" className="place-btn is-main" disabled={busy} onClick={() => void locate().then((ok) => { if (ok) onClose(); })}>
+          {busy ? 'بنجيب الموقع…' : 'استخدم موقعي'}
+        </button>
+        <LocateNote />
+      </div>
       <div className="reciter-menu" role="listbox" aria-label="المدينة">
         {CITIES.map((c) => (
           <button

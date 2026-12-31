@@ -67,10 +67,11 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- the fix behind "use my location": without these declared, the WebView's
-         geolocation prompt resolves and no fix is ever delivered -->
+    <!-- "use my location": the approximate one is enough, see PhonePlugin.locate -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- a phone or tablet without GPS can still install it -->
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
     <!-- the adhan rings with the app closed: these are what make that possible -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />

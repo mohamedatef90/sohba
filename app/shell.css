@@ -271,7 +271,7 @@
   .sheet .surah-row, .sheet .reciter-row { flex: none; min-height: 48px; border-radius: 0; padding-inline: 12px; }
   .sheet .surah-row + .surah-row, .sheet .reciter-row + .reciter-row { border-top: 1px solid rgba(255, 255, 255, 0.1); }
   .sheet .reciter-menu, .sheet .reciter-grid {
-    display: flex; flex-direction: column; gap: 0; max-height: none; overflow: visible; padding: 4px 8px 12px;
+    box-sizing: border-box; display: flex; flex-direction: column; gap: 0; max-height: none; overflow: visible; padding: 4px 8px 12px;
     background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
   }
   .sheet .reciter-row, .sheet .reciter-chip {

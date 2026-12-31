@@ -1,16 +1,28 @@
 package com.mohamedatefdesign.sohba
 
+import android.Manifest
 import android.app.Activity
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationManager
 import android.net.Uri
+import android.os.Build
+import android.os.CancellationSignal
+import android.os.Handler
+import android.os.Looper
 import android.print.PrintAttributes
 import android.print.PrintManager
+import android.provider.Settings
 import android.util.Base64
 import androidx.activity.result.ActivityResult
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.location.LocationManagerCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -20,13 +32,21 @@ import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.ActivityCallback
 import com.getcapacitor.annotation.CapacitorPlugin
+import com.getcapacitor.annotation.Permission
+import com.getcapacitor.annotation.PermissionCallback
 import java.io.File
 
 /**
- * What a browser does and the WebView does not: share, save a file, print and
- * fill the screen. Without these the page's own buttons do nothing at all.
+ * What a browser does and the WebView does not: share, save a file, print,
+ * fill the screen, and ask Android for permissions and the location. Without these the page's own buttons do nothing at all.
  */
-@CapacitorPlugin(name = "SohbaPhone")
+@CapacitorPlugin(
+    name = "SohbaPhone",
+    permissions = [
+        Permission(alias = "notifications", strings = [Manifest.permission.POST_NOTIFICATIONS]),
+        Permission(alias = "location", strings = [Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION])
+    ]
+)
 class PhonePlugin : Plugin() {
 
     /** {text} or {files: [{name, mime, data}]}, data in base64 */
@@ -125,5 +145,108 @@ class PhonePlugin : Plugin() {
             }
             call.resolve()
         }
+    }
+
+    private fun has(permission: String) =
+        ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+
+    /** the approximate location is enough: the prayer times and the city need no more */
+    private fun mayLocate() = has(Manifest.permission.ACCESS_COARSE_LOCATION)
+
+    /** the first open: Android shows its own two questions, one after the other */
+    @PluginMethod
+    fun askPermissions(call: PluginCall) {
+        val ask = ArrayList<String>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !has(Manifest.permission.POST_NOTIFICATIONS)) ask.add("notifications")
+        if (!mayLocate()) ask.add("location")
+        call.data.put("locationAsked", ask.contains("location"))
+        if (ask.isEmpty()) asked(call) else requestPermissionForAliases(ask.toTypedArray(), call, "asked")
+    }
+
+    @PermissionCallback
+    private fun asked(call: PluginCall) {
+        call.resolve(
+            JSObject()
+                .put("notifications", NotificationManagerCompat.from(context).areNotificationsEnabled())
+                .put("location", mayLocate())
+                .put("locationAsked", call.getBoolean("locationAsked") ?: false)
+        )
+    }
+
+    /** {state: 'ok', lat, lon}, or why not: 'denied', 'off' (the phone's switch), 'none' */
+    @PluginMethod
+    fun locate(call: PluginCall) {
+        if (mayLocate()) find(call) else requestPermissionForAlias("location", call, "located")
+    }
+
+    @PermissionCallback
+    private fun located(call: PluginCall) {
+        if (mayLocate()) find(call) else miss(call, "denied")
+    }
+
+    private fun miss(call: PluginCall, why: String) = call.resolve(JSObject().put("state", why))
+
+    private fun found(call: PluginCall, at: Location) =
+        call.resolve(JSObject().put("state", "ok").put("lat", at.latitude).put("lon", at.longitude))
+
+    /** every source at once, the first answer wins; indoors that is the network, not the GPS */
+    private fun find(call: PluginCall) {
+        val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        if (!LocationManagerCompat.isLocationEnabled(lm)) return miss(call, "off")
+        val main = Handler(Looper.getMainLooper())
+        main.post {
+            // a source can be refused with the approximate permission alone: it is skipped
+            val sources = lm.getProviders(true).filter { it != LocationManager.PASSIVE_PROVIDER }
+            val last = lm.getProviders(true)
+                .mapNotNull { try { lm.getLastKnownLocation(it) } catch (e: SecurityException) { null } }
+                .maxByOrNull { it.time }
+            val age = if (last == null) Long.MAX_VALUE else System.currentTimeMillis() - last.time
+            if (last != null && age < FRESH) return@post found(call, last)
+
+            val stop = CancellationSignal()
+            var done = false
+            var waiting = sources.size
+            fun end(at: Location?) {
+                if (done) return
+                done = true
+                stop.cancel()
+                // nothing new: where he was today is still his city
+                val best = at ?: last?.takeIf { age < TODAY }
+                if (best != null) found(call, best) else miss(call, "none")
+            }
+            if (sources.isEmpty()) return@post end(null)
+            main.postDelayed({ end(null) }, WAIT)
+            for (source in sources) {
+                try {
+                    LocationManagerCompat.getCurrentLocation(lm, source, stop, ContextCompat.getMainExecutor(context)) { at: Location? ->
+                        waiting -= 1
+                        if (at != null || waiting == 0) end(at)
+                    }
+                } catch (e: Exception) {
+                    waiting -= 1
+                    if (waiting == 0) end(null)
+                }
+            }
+        }
+    }
+
+    /** {which: 'location' | 'app'}: the phone's location switch, or this app's permissions */
+    @PluginMethod
+    fun openSettings(call: PluginCall) {
+        try {
+            activity.startActivity(
+                if (call.getString("which") == "location") Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+                else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
+            )
+            call.resolve()
+        } catch (e: Exception) {
+            call.reject("cannot open settings: ${e.message}")
+        }
+    }
+
+    private companion object {
+        const val FRESH = 10 * 60 * 1000L
+        const val TODAY = 24 * 60 * 60 * 1000L
+        const val WAIT = 25 * 1000L
     }
 }
