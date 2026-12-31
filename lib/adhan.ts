@@ -60,6 +60,9 @@ export function setAdhanPrefs(patch: Partial<AdhanPrefs>) {
   return next;
 }
 
+/** our own copy: the source's server is slow, and at prayer time there is no waiting */
+export const adhanSrc = (v: AdhanVoice) => `${BASE_PATH}/audio/adhan/${v.id}.mp3`;
+
 export const voiceById = (id: string) => [...ADHAN_VOICES, ...FAJR_VOICES].find((v) => v.id === id) ?? ADHAN_VOICES[0];
 
 /** the voice a prayer sounds: the one place that picks between the two choices */
@@ -147,3 +150,6 @@ export async function notify(title: string, body: string): Promise<boolean> {
     return false;
   }
 }
+
+/** «10 دقايق», «15 دقيقة»: three to ten take the plural */
+export const minutesText = (n: number) => `${n} ${n >= 3 && n <= 10 ? 'دقايق' : 'دقيقة'}`;

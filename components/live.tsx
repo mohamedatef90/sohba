@@ -2,7 +2,9 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import channelData from '@/data/channels.json';
 import { IconPause, IconPlay } from './icons';
-import { voiceById } from '@/lib/adhan';
+import { adhanSrc, voiceById } from '@/lib/adhan';
+import { useBack } from '@/lib/back';
+import { phone } from '@/lib/phone';
 
 // `fallback` is a second address for the same station; `relay` marks an item playing it
 export type Channel = { id: string; name: string; sub: string; kind: string; tile: string; stream: string; hls: boolean; fallback?: string; relay?: boolean };
@@ -348,7 +350,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
     setAdhanName(v.name);
     setAdhanVoice(v.id);
     a.pause();
-    a.src = v.url;
+    a.src = adhanSrc(v);
     setAdhanOn(true);
     setAdhanLoading(true);
     const p = a.play();
@@ -361,7 +363,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
     const a = adhanRef.current;
     if (!a) return;
     const was = a.src;
-    a.src = voiceById('afasy').url;
+    a.src = adhanSrc(voiceById('afasy'));
     a.volume = 0;
     const done = () => {
       a.pause();
@@ -841,21 +843,21 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
   const dragEnd = () => { dragRef.current = null; };
   useEffect(() => { if (!isVideo) setPos(null); }, [isVideo, channelId]);
 
-  // fullscreen: the hardware back closes it rather than leaving the app, and the
-  // screen turns while it is open
+  // fullscreen: back closes it rather than leaving the screen, and the picture
+  // turns while it is open
+  useBack(full, () => setFull(false));
   useEffect(() => {
     if (!full) return;
-    const leave = () => setFull(false);
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setFull(false); };
-    window.addEventListener('popstate', leave);
     document.addEventListener('keydown', onKey);
-    try { window.history.pushState({ liveFull: 1 }, ''); } catch { /* no history: the button still closes it */ }
+    const app = phone();
     const so = (screen as unknown as { orientation?: { lock?: (o: string) => Promise<void>; unlock?: () => void } }).orientation;
-    try { so?.lock?.('landscape')?.catch?.(() => {}); } catch { /* the window stays as it is */ }
+    if (app) void app.fullscreen({ on: true }).catch(() => {});
+    else try { so?.lock?.('landscape')?.catch?.(() => {}); } catch { /* the window stays as it is */ }
     return () => {
-      window.removeEventListener('popstate', leave);
       document.removeEventListener('keydown', onKey);
-      try { so?.unlock?.(); } catch { /* already released */ }
+      if (app) void app.fullscreen({ on: false }).catch(() => {});
+      else try { so?.unlock?.(); } catch { /* already released */ }
     };
   }, [full]);
   useEffect(() => { if (!isVideo) setFull(false); }, [isVideo]);
@@ -890,7 +892,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
               {isVideo && !full && (
                 <button className="live-overlay-btn" type="button" onClick={() => setFull(true)} aria-label="ملء الشاشة">⛶</button>
               )}
-              <button className="live-overlay-btn" type="button" onClick={() => (full ? setFull(false) : setVideoWin(false))} aria-label={full ? 'خروج من ملء الشاشة' : 'صغّر النافذة'}>{full ? '▾' : '▾'}</button>
+              <button className="live-overlay-btn" type="button" onClick={() => (full ? setFull(false) : setVideoWin(false))} aria-label={full ? 'خروج من ملء الشاشة' : 'صغّر النافذة'}>▾</button>
               <button className="live-overlay-btn" type="button" onClick={stop} aria-label="إغلاق البث">✕</button>
             </div>
           </div>

@@ -13,7 +13,7 @@ pushed, deployed or configured, and the live site is unchanged.
 | `scripts/check-base.mjs` | Runs after every build (`postbuild`). Root: fails on any `/sohba` path. Old: fails on an address in the HTML without `/sohba` |
 | Home, new address | One line on an empty first visit, opening the import in Settings; dismissed for good |
 | Home, old address | «صُحبة انتقلت لعنوان جديد» card, only with `NEXT_PUBLIC_MOVED_TO`; «بعدين» hides it for a week |
-| `vercel.json`, `package.json` | Static export settings and headers; Node `22.x` |
+| `vercel.json`, `package.json` | Static export settings and headers; Node `24.x` |
 | Scripts, tests, README, `SERVICE_WORKER.md` | Both builds. CI covers the root build; run the `/sohba` build by hand before publishing it |
 
 No `CNAME` file. The app has no canonical or Open Graph address, so none was added.
@@ -60,7 +60,7 @@ Two things to tell the person:
 | Install command | `npm ci` (from `vercel.json`) |
 | Build command | `npm run build` (from `vercel.json`; `next build` alone would skip the check) |
 | Output directory | leave at the default, no override |
-| Node.js version | 22.x (`engines.node` overrides the project setting) |
+| Node.js version | 24.x (`engines.node` overrides the project setting) |
 | Environment variables | **none**. Do not set `NEXT_PUBLIC_BASE_PATH` or `NEXT_PUBLIC_MOVED_TO` |
 | Analytics, Speed Insights | off |
 | Domain | `sohba.pxlmint.com` |

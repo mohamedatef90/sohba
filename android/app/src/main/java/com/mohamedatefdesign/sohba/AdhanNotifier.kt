@@ -8,12 +8,13 @@ import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
 import android.media.RingtoneManager
-import android.os.Build
 
 object AdhanNotifier {
     const val CH_ADHAN = "adhan"
     const val CH_REMIND = "adhan-reminder"
     const val ADHAN_NOTIFICATION_ID = 4201
+    private const val REMINDER_NOTIFICATION_ID = 4202
+    private const val PLAN_NOTIFICATION_ID = 4203
 
     private val PRAYER_NAMES = mapOf(
         "fajr" to "الفجر", "dhuhr" to "الظهر", "asr" to "العصر",
@@ -23,7 +24,6 @@ object AdhanNotifier {
     fun prayerName(key: String) = PRAYER_NAMES[key] ?: "الصلاة"
 
     fun createChannels(ctx: Context) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
         // the adhan channel makes no sound of its own: the service plays the
@@ -62,16 +62,12 @@ object AdhanNotifier {
     )
 
     /** the ongoing notification the foreground service owns while it plays */
-    @Suppress("DEPRECATION")
     fun adhanNotification(ctx: Context, prayer: String, voiceName: String): Notification {
-        val b = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
-            Notification.Builder(ctx, CH_ADHAN)
-        else
-            @Suppress("DEPRECATION") Notification.Builder(ctx)
+        val b = Notification.Builder(ctx, CH_ADHAN)
         return b
             .setContentTitle("أذان ${prayerName(prayer)}")
             .setContentText(voiceName)
-            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setSmallIcon(R.drawable.ic_stat_adhan)
             .setContentIntent(openApp(ctx))
             .setOngoing(true)
             .setAutoCancel(false)
@@ -83,22 +79,35 @@ object AdhanNotifier {
 
     fun reminder(ctx: Context, prayer: String, minutes: Int, voiceName: String) {
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val b = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
-            Notification.Builder(ctx, CH_REMIND)
-        else
-            @Suppress("DEPRECATION") Notification.Builder(ctx)
+        val b = Notification.Builder(ctx, CH_REMIND)
         val n = b
-            .setContentTitle("أذان ${prayerName(prayer)} بعد $minutes دقيقة")
+            .setContentTitle("أذان ${prayerName(prayer)} بعد ${minutesText(minutes)}")
             .setContentText(voiceName)
-            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setSmallIcon(R.drawable.ic_stat_adhan)
             .setContentIntent(openApp(ctx))
             .setAutoCancel(true)
             .setCategory(Notification.CATEGORY_REMINDER)
+            .setTimeoutAfter(minutes * 60_000L)
             .build()
-        try {
-            nm.notify(prayer.hashCode() and 0xffff, n)
-        } catch (e: SecurityException) {
-            // notifications refused by the user: nothing to do here
-        }
+        // gone by itself once the prayer is in: the adhan's own notification takes over
+        nm.notify(REMINDER_NOTIFICATION_ID, n)
+    }
+
+    private fun minutesText(n: Int) = if (n in 3..10) "$n دقايق" else "$n دقيقة"
+
+    /** the year of stored times is nearly over: only the app can work out more */
+    fun planEnding(ctx: Context) {
+        createChannels(ctx)
+        val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.notify(
+            PLAN_NOTIFICATION_ID,
+            Notification.Builder(ctx, CH_REMIND)
+                .setContentTitle("افتح صُحبة علشان الأذان يكمّل")
+                .setContentText("المواعيد المحفوظة على الموبايل قربت تخلص.")
+                .setSmallIcon(R.drawable.ic_stat_adhan)
+                .setContentIntent(openApp(ctx))
+                .setAutoCancel(true)
+                .build()
+        )
     }
 }

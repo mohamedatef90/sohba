@@ -7,6 +7,7 @@ import { createPortal } from 'react-dom';
 import { PAPERS, chosenChapters, toggle, type BookletChapter, type Paper } from '@/lib/booklet';
 import { CHAPTER_GROUPS, CHAPTER_LIST } from '@/lib/adhkarChapters';
 import { APP } from '@/lib/config';
+import { phone, useNative } from '@/lib/phone';
 import { matches } from '@/lib/search';
 import { Count, FORMS, arNum } from './Count';
 import NavBar from './NavBar';
@@ -69,10 +70,15 @@ function Printed({ chapters, source }: { chapters: BookletChapter[]; source: str
 
 // straight from the tap: Safari may refuse a print that comes later. the faces are
 // already here, the preview is drawn in them
-const print = () => window.print();
+const print = (paper: Paper) => {
+  const app = phone();
+  if (app) void app.print({ name: 'كتيّب الأذكار', paper }).catch(() => {});
+  else window.print();
+};
 
 function Body({ chapters, source }: { chapters: BookletChapter[]; source: string }) {
   const { chosen, paper } = useChoice();
+  const nativeApp = useNative();
   const [q, setQ] = useKeptQuery('booklet');
   const list = chosenChapters(chapters, chosen);
   const found = q.trim() ? CHAPTER_LIST.filter((c) => matches(q, c.name)) : CHAPTER_LIST;
@@ -80,8 +86,8 @@ function Body({ chapters, source }: { chapters: BookletChapter[]; source: string
   return (
     <div className="adhkar-wrap">
       <div className="adhkar-card">
-        <p className="bk-how"><b>على iPhone:</b> من Safari دوس «مشاركة» ثم «طباعة»، وبعدين زرار المشاركة اللي فوق المعاينة ثم «حفظ في الملفات».</p>
-        <p className="bk-how">على الكمبيوتر أو أندرويد: دوس «اطبع» واختار «حفظ كـ PDF».</p>
+        {nativeApp ? null : <p className="bk-how"><b>على iPhone:</b> من Safari دوس «مشاركة» ثم «طباعة»، وبعدين زرار المشاركة اللي فوق المعاينة ثم «حفظ في الملفات».</p>}
+        <p className="bk-how">{nativeApp ? 'دوس' : 'على الكمبيوتر أو أندرويد: دوس'} «اطبع» واختار «حفظ كـ PDF».</p>
       </div>
       <SearchField value={q} onChange={setQ} label="دوّر على باب" />
       <div className="adhkar-card bk-pick">
@@ -109,7 +115,7 @@ function Body({ chapters, source }: { chapters: BookletChapter[]; source: string
             <button type="button" key={p} aria-pressed={paper === p} onClick={() => set({ paper: p })}>{p}</button>
           ))}
         </div>
-        <button type="button" className="rd-btn is-primary" disabled={!list.length} onClick={print}>اطبع أو احفظ PDF</button>
+        <button type="button" className="rd-btn is-primary" disabled={!list.length} onClick={() => print(paper)}>اطبع أو احفظ PDF</button>
         <p className="bk-chosen" role="status">
           {list.length ? <>اخترت <Count n={list.length} forms={FORMS.bab} />، فيهم <Count n={items} forms={FORMS.dhikr} />.</> : 'اختار باب أو أكتر علشان تشوف المعاينة.'}
         </p>

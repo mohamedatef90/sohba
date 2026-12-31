@@ -1,7 +1,12 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { isNative, native, type NativeStatus } from '@/lib/adhanNative';
-import { getAdhanPrefs, voiceFor } from '@/lib/adhan';
+import Link from 'next/link';
+import { native, syncNative, type NativeStatus } from '@/lib/adhanNative';
+import { getAdhanPrefs, setAdhanPrefs, voiceFor } from '@/lib/adhan';
+import { useNative } from '@/lib/phone';
+import { usePlace } from '@/lib/place';
+import NavBar from './NavBar';
+import Screen from './Screen';
 
 type Step = { title: string; body: string; which?: string; label?: string };
 
@@ -12,21 +17,21 @@ function brandSteps(brand: string): Step[] {
     return [
       { title: 'التشغيل التلقائي', body: 'الإعدادات ← التطبيقات ← صُحبة ← التشغيل التلقائي ← اسمح', which: 'autostart', label: 'افتح الشاشة' },
       { title: 'البطارية', body: 'الإعدادات ← التطبيقات ← صُحبة ← البطارية ← بدون قيود', which: 'appInfo', label: 'افتح شاشة التطبيق' },
-      { title: 'اقفل التطبيق', body: 'افتح شاشة التطبيقات الأخيرة، واسحب صُحبة لتحت واقفله. من غير القفل ده النظام بيرجّعه ورا.' },
+      { title: 'ثبّت التطبيق في المهام الأخيرة', body: 'افتح شاشة التطبيقات الأخيرة، واسحب صُحبة لتحت واضغط على علامة القفل. كده النظام مش هيقفله مع باقي التطبيقات.' },
     ];
   }
   if (/oppo|realme|oneplus/.test(b)) {
     return [
       { title: 'توفير البطارية', body: 'الإعدادات ← البطارية ← توفير طاقة التطبيقات ← صُحبة ← مش محسّن', which: 'batteryList', label: 'افتح الشاشة' },
       { title: 'التشغيل التلقائي', body: 'الإعدادات ← التطبيقات ← صُحبة ← التشغيل التلقائي ← اسمح', which: 'autostart', label: 'افتح الشاشة' },
-      { title: 'اقفل التطبيق', body: 'من شاشة المهام: اسحب صُحبة لتحت واقفله.' },
+      { title: 'ثبّت التطبيق في المهام الأخيرة', body: 'من شاشة المهام: اسحب صُحبة لتحت واضغط على علامة القفل.' },
     ];
   }
   if (/vivo|iqoo/.test(b)) {
     return [
       { title: 'استهلاك الطاقة', body: 'الإعدادات ← البطارية ← استهلاك الطاقة في الخلفية ← صُحبة ← اسمح بيه' },
       { title: 'التشغيل التلقائي', body: 'الإعدادات ← التطبيقات ← صُحبة ← التشغيل التلقائي ← اسمح', which: 'autostart', label: 'افتح الشاشة' },
-      { title: 'اقفل التطبيق', body: 'من شاشة المهام: اسحب صُحبة لتحت واقفله.' },
+      { title: 'ثبّت التطبيق في المهام الأخيرة', body: 'من شاشة المهام: اسحب صُحبة لتحت واضغط على علامة القفل.' },
     ];
   }
   if (/samsung/.test(b)) {
@@ -50,7 +55,7 @@ const row = (ok: boolean, title: string, body: string, action?: { label: string;
   <div className="adhan-block" key={title}>
     <div className="adhan-block-head">
       <span className="adhan-label">
-        <span aria-hidden="true" style={{ marginInlineEnd: 6 }}>{ok ? '✓' : '✗'}</span>
+        <span className={`adhan-check${ok ? ' is-ok' : ''}`} role="img" aria-label={ok ? 'تمام' : 'محتاج يتظبط'}>{ok ? '✓' : '!'}</span>
         {title}
       </span>
       {action && (
@@ -63,16 +68,32 @@ const row = (ok: boolean, title: string, body: string, action?: { label: string;
   </div>
 );
 
-export default function AdhanSetupClient() {
+const TITLE = 'الأذان والتطبيق مقفول';
+const UP = { label: 'الإعدادات', href: '/settings' };
+
+/** in a browser there is nothing to set up: say what is true there, and where to go */
+function Web() {
+  return (
+    <section className="adhan-card" aria-label={TITLE}>
+      <p className="adhan-note">الخطوات دي لتطبيق أندرويد، اللي بيرن فيه الأذان والتطبيق مقفول. في المتصفح الأذان بيرن وصُحبة مفتوحة بس، وتفعيله من المواقيت.</p>
+      <div className="my-row"><Link className="adhan-btn" href="/times/">روح للمواقيت</Link></div>
+    </section>
+  );
+}
+
+function Phone() {
+  const { tz } = usePlace();
   const [status, setStatus] = useState<NativeStatus | null>(null);
+  const [on, setOn] = useState(false);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
-  const here = isNative();
+  const p = native();
 
+  // arm first, then ask: he may be back from granting the very permission
   const read = () => {
-    const p = native();
-    if (!p) return;
-    void p.status().then(setStatus).catch(() => setStatus(null));
+    const prefs = getAdhanPrefs();
+    setOn(prefs.on);
+    void syncNative(new Date(), prefs).then(() => p?.status()).then((s) => setStatus(s ?? null)).catch(() => setStatus(null));
   };
 
   useEffect(() => {
@@ -81,79 +102,66 @@ export default function AdhanSetupClient() {
       if (document.visibilityState === 'visible') read();
     };
     document.addEventListener('visibilitychange', onShow);
-    return () => document.removeEventListener('visibilitychange', onShow);
+    window.addEventListener('sohba-adhan', read);
+    return () => {
+      document.removeEventListener('visibilitychange', onShow);
+      window.removeEventListener('sohba-adhan', read);
+    };
   }, []);
 
-  if (!here) {
-    return (
-      <section className="adhan-card" aria-label="الأذان على الموبايل">
-        <div className="adhan-head">
-          <div>
-            <h2>الأذان على الموبايل</h2>
-            <p>الشاشة دي بتخص تطبيق أندرويد. في المتصفح مفيش منبهات، والأذان بيرن والتطبيق مفتوح بس.</p>
-          </div>
-        </div>
-      </section>
-    );
-  }
-
-  const p = native();
-  const brand = status?.brand ?? '';
-  const open = (which: string) => () => void p?.openSettings({ which }).then(read).catch(() => setNote('الشاشة دي مش موجودة على الموبايل ده.'));
+  const open = (which: string) => () => void p?.openSettings({ which }).catch(() => setNote('الشاشة دي مش موجودة على الموبايل ده.'));
 
   const test = () => {
-    const prefs = getAdhanPrefs();
-    const v = voiceFor('dhuhr', prefs);
+    const v = voiceFor('dhuhr', getAdhanPrefs());
     setBusy(true);
     void p
       ?.test({ seconds: 30, voice: v.id, voiceName: v.name, prayer: 'dhuhr' })
-      .then((r) => setNote(r.armed ? 'المنبه اتظبط. اقفل الشاشة واستنى نص دقيقة.' : 'أندرويد رفض المنبه الدقيق. افتح «المنبهات الدقيقة» فوق.'))
-      .catch(() => setNote('المنبه مش اتظبط. جرّب تفتح «المنبهات الدقيقة» فوق الأول.'))
+      .then((r) => setNote(r.armed ? 'المنبه اتظبط. اقفل الشاشة واستنى نص دقيقة.' : 'أندرويد رفض المنبه الدقيق. افتح «المنبهات الدقيقة» الأول.'))
+      .catch(() => setNote('المنبه ما اتظبطش. جرّب تاني.'))
       .finally(() => setBusy(false));
   };
 
+  if (!status) return <section className="adhan-card" aria-label={TITLE}><p className="adhan-note" role="status">بنشوف إعدادات الموبايل…</p></section>;
+
+  const until = status.until ? new Intl.DateTimeFormat('ar-EG', { timeZone: tz, day: 'numeric', month: 'long', year: 'numeric' }).format(status.until) : '';
+  const ready = on && status.armed > 0 && status.notifications;
+
   return (
-    <section className="adhan-card" aria-label="الأذان على الموبايل">
+    <section className="adhan-card" aria-label={TITLE}>
       <div className="adhan-head">
         <div>
-          <h2>الأذان والتطبيق مقفول</h2>
-          <p>
-            {status?.scheduled
-              ? `${status.scheduled} منبه محجوز على الموبايل، لآخر ١٠ أيام جاية.`
-              : 'مفيش منبهات محجوزة دلوقتي. فعّل الأذان من شاشة المواقيت.'}
+          <h2>{!on ? 'الأذان مقفول' : ready ? 'الأذان جاهز' : 'فاضل خطوة'}</h2>
+          <p role="status">
+            {!on
+              ? 'فعّله الأول، وبعدين ظبط اللي تحت.'
+              : status.armed > 0
+                ? `المواعيد محفوظة على الموبايل لحد ${until}، وبتتجدد كل ما تفتح التطبيق.`
+                : 'مفيش ولا أذان محجوز. اسمح بالمنبهات الدقيقة.'}
           </p>
         </div>
+        {on ? null : <button className="adhan-btn is-primary" type="button" onClick={() => setAdhanPrefs({ on: true })}>فعّل الأذان</button>}
       </div>
 
-      {row(Boolean(status?.notifications), 'الإشعارات', 'من غيرها مفيش أذان ومفيش تنبيه.', {
-        label: status?.notifications ? 'الإعدادات' : 'اسمح',
-        onClick: () => {
-          if (!status?.notifications) {
-            void p?.requestNotifications().then(() => read()).catch(() => open('notifications')());
-          } else open('notifications')();
-        },
+      {row(status.notifications, 'الإشعارات', 'منها بتوقف الأذان، ومنها بيجيلك التنبيه اللي قبله.', {
+        label: status.notifications ? 'الإعدادات' : 'اسمح',
+        // refused twice, Android stops asking and answers no by itself: its own screen is the only way
+        onClick: status.notifications
+          ? open('notifications')
+          : () => void p?.requestNotifications().then((r) => { if (r.granted) read(); else open('notifications')(); }).catch(open('notifications')),
       })}
 
-      {row(Boolean(status?.exactAlarms), 'المنبهات الدقيقة', 'من غيرها أندرويد بيأخر المنبه لحد ساعة.', {
-        label: 'افتح',
-        onClick: open('exact'),
-      })}
+      {row(status.exactAlarms, 'المنبهات الدقيقة', 'من غيرها الأذان مش هيرن والتطبيق مقفول.', status.exactAlarms ? undefined : { label: 'اسمح', onClick: open('exact') })}
 
-      {row(!status?.batteryOptimised, 'البطارية', 'لما تبقى «بدون قيود» النظام مش بيقفل التطبيق في الخلفية.', {
-        label: 'افتح',
-        onClick: open('battery'),
-      })}
+      {row(!status.batteryOptimised, 'البطارية', 'مش شرط، بس «بدون قيود» بتساعد على الموبايلات اللي بتقفل التطبيقات.', { label: 'افتح', onClick: open('batteryList') })}
 
       <div className="adhan-block">
-        <span className="adhan-label">خطوات {brand ? brand : 'الموبايل'} نفسه</span>
-        {brandSteps(brand).map((s) => (
-          <div key={s.title} style={{ marginTop: 10 }}>
+        <span className="adhan-label">خطوات {status.brand || 'الموبايل'} نفسه</span>
+        {brandSteps(status.brand).map((s) => (
+          <div key={s.title} className="adhan-step">
             <b>{s.title}</b>
             <p className="adhan-note">{s.body}</p>
             {s.which && (
-              <button className="adhan-btn is-small" type="button" onClick={open(s.which)}>
-                {s.label ?? 'افتح الشاشة'}
-              </button>
+              <button className="adhan-btn is-small" type="button" onClick={open(s.which)}>{s.label ?? 'افتح الشاشة'}</button>
             )}
           </div>
         ))}
@@ -161,13 +169,22 @@ export default function AdhanSetupClient() {
 
       <div className="adhan-block">
         <span className="adhan-label">جرّب دلوقتي</span>
-        <p className="adhan-note">منبه حقيقي بعد نص دقيقة، بنفس الطريقة اللي بيشتغل بيها الأذان.</p>
+        <p className="adhan-note">أذان حقيقي بعد نص دقيقة، بنفس الطريقة اللي بيرن بيها وقت الصلاة.</p>
         <button className="adhan-btn is-primary" type="button" onClick={test} disabled={busy}>
           {busy ? 'بيتظبط…' : 'جرّب الأذان بعد ٣٠ ثانية'}
         </button>
+        {note && <p className="adhan-note" role="status">{note}</p>}
       </div>
-
-      {note && <div className="adhan-foot"><span className="adhan-note">{note}</span></div>}
     </section>
+  );
+}
+
+export default function AdhanSetupClient() {
+  const body = useNative() ? <Phone /> : <Web />;
+  return (
+    <Screen
+      desktop={<><header className="desk-b-head"><div className="desk-b-head-text"><h1>{TITLE}</h1><p>إعدادات الموبايل</p></div></header>{body}</>}
+      mobile={<><NavBar back up={UP} title={TITLE} barTitle="الأذان" sub="إعدادات الموبايل" />{body}</>}
+    />
   );
 }

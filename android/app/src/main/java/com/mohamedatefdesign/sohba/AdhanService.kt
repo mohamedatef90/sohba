@@ -4,9 +4,13 @@ import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.PowerManager
 import android.util.Log
 
@@ -19,114 +23,108 @@ import android.util.Log
 class AdhanService : Service() {
     companion object {
         const val ACTION_STOP = "sohba.adhan.STOP"
-        const val ACTION_PLAY = "sohba.adhan.PLAY"
         private const val TAG = "SohbaAdhan"
-        private const val MAX_MS = 12 * 60 * 1000
+        private const val MAX_MS = 12 * 60 * 1000L
+        /** how long the notification stays when the recording cannot sound */
+        private const val SILENT_MS = 60_000L
     }
 
+    // USAGE_ALARM is the route that rings through silent mode
+    private val sound = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_ALARM)
+        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+        .build()
+
+    private val main = Handler(Looper.getMainLooper())
+    private val finish = Runnable { stopSelf() }
     private var player: MediaPlayer? = null
     private var wake: PowerManager.WakeLock? = null
+    private var focus: AudioFocusRequest? = null
+
+    private val audio get() = getSystemService(AUDIO_SERVICE) as AudioManager
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
-            stopEverything()
+        if (intent == null || intent.action == ACTION_STOP) {
+            stopSelf()
             return START_NOT_STICKY
         }
 
-        val prayer = intent?.getStringExtra("prayer") ?: ""
-        val voice = intent?.getStringExtra("voice") ?: "afasy"
-        val voiceName = intent?.getStringExtra("voiceName") ?: ""
-
         AdhanNotifier.createChannels(this)
-        val notif = AdhanNotifier.adhanNotification(this, prayer, voiceName)
+        val notif = AdhanNotifier.adhanNotification(
+            this, intent.getStringExtra("prayer") ?: "", intent.getStringExtra("voiceName") ?: ""
+        )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(
-                AdhanNotifier.ADHAN_NOTIFICATION_ID,
-                notif,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
-            )
+            startForeground(AdhanNotifier.ADHAN_NOTIFICATION_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
         } else {
             startForeground(AdhanNotifier.ADHAN_NOTIFICATION_ID, notif)
         }
 
-        val pm = getSystemService(POWER_SERVICE) as PowerManager
-        wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "sohba:adhan").apply {
-            setReferenceCounted(false)
-            acquire(MAX_MS.toLong())
-        }
+        release()
+        wake = (getSystemService(POWER_SERVICE) as PowerManager)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "sohba:adhan")
+            .apply {
+                setReferenceCounted(false)
+                acquire(MAX_MS)
+            }
 
-        play(voice)
+        // on a call, or refused the speaker: the notification says it, silently
+        if (!takeFocus() || !play(intent.getStringExtra("voice") ?: "afasy")) main.postDelayed(finish, SILENT_MS)
         return START_NOT_STICKY
     }
 
-    private fun play(voice: String) {
-        stopPlayer()
+    private fun takeFocus(): Boolean {
+        if (audio.mode != AudioManager.MODE_NORMAL) return false
+        val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            .setAudioAttributes(sound)
+            .setOnAudioFocusChangeListener({ change ->
+                // a call or another player takes over: the adhan ends, it does not
+                // come back minutes later. a short beep (duck) does not end it
+                if (change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) stopSelf()
+            }, main)
+            .build()
+        if (audio.requestAudioFocus(request) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return false
+        focus = request
+        return true
+    }
+
+    private fun play(voice: String): Boolean {
         val path = "public/audio/adhan/$voice.mp3"
-        try {
-            val fd = assets.openFd(path)
-            val mp = MediaPlayer()
-            mp.setAudioAttributes(
-                AudioAttributes.Builder()
-                    // USAGE_ALARM is the route that rings through silent mode
-                    .setUsage(AudioAttributes.USAGE_ALARM)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                    .build()
-            )
-            mp.setDataSource(fd.fileDescriptor, fd.startOffset, fd.length)
-            mp.setOnCompletionListener { stopEverything() }
+        val mp = MediaPlayer()
+        return try {
+            mp.setAudioAttributes(sound)
+            assets.openFd(path).use { mp.setDataSource(it.fileDescriptor, it.startOffset, it.length) }
+            mp.setOnCompletionListener { stopSelf() }
             mp.setOnErrorListener { _, what, extra ->
                 Log.e(TAG, "player error $what/$extra")
-                stopEverything()
+                stopSelf()
                 true
             }
             mp.prepare()
             mp.start()
             player = mp
-            fd.close()
+            true
         } catch (e: Exception) {
             Log.e(TAG, "cannot play $path: ${e.message}")
-            // the notification stays up so the user still knows the prayer came in
-            android.os.Handler(mainLooper).postDelayed({ stopEverything() }, 60_000L)
+            mp.release()
+            false
         }
     }
 
-    private fun stopPlayer() {
-        try {
-            player?.let {
-                if (it.isPlaying) it.stop()
-                it.release()
-            }
-        } catch (e: Exception) {
-            // already gone
-        }
+    private fun release() {
+        main.removeCallbacks(finish)
+        player?.release()
         player = null
-    }
-
-    private fun stopEverything() {
-        stopPlayer()
-        try {
-            wake?.let { if (it.isHeld) it.release() }
-        } catch (e: Exception) {
-            // nothing held
-        }
+        focus?.let { audio.abandonAudioFocusRequest(it) }
+        focus = null
+        wake?.let { if (it.isHeld) it.release() }
         wake = null
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            stopForeground(STOP_FOREGROUND_REMOVE)
-        } else {
-            @Suppress("DEPRECATION") stopForeground(true)
-        }
-        stopSelf()
     }
 
     override fun onDestroy() {
-        stopPlayer()
-        try {
-            wake?.let { if (it.isHeld) it.release() }
-        } catch (e: Exception) {
-            // nothing held
-        }
+        release()
+        stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
     }
 }

@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import meta from '@/data/quran-meta.json';
 import { BASE_PATH } from '@/lib/config';
 import Link from 'next/link';
+import { useBack } from '@/lib/back';
 import Screen from './Screen';
 import { IconPlay, IconPause, IconChevron, IconExpand, IconShrink, IconTune } from './icons';
 import { useLive } from './live';
@@ -383,6 +384,7 @@ function QuranMob() {
   // full screen: a tap outside the text puts the controls away and brings them
   // back. an ayah, a line or a button keeps its own tap
   const [bare, setBare] = useState(false);
+  useBack(fs, () => setFs(false));
   useEffect(() => {
     if (!fs) { setBare(false); return; }
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setFs(false); };

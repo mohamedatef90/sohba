@@ -3,13 +3,14 @@
   "private": true,
   "version": "0.1.0",
   "engines": {
-    "node": "22.x"
+    "node": "24.x"
   },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "postbuild": "node scripts/check-base.mjs",
     "start": "next start",
+    "android": "npm run build && node scripts/android-sync.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

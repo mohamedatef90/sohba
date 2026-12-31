@@ -141,7 +141,7 @@
 
 ## Development
 
-Next.js 16 (App Router) with `output: 'export'`, React 19, TypeScript and plain CSS. The only other runtime dependency is `hls.js`, for live streams. CI uses Node 22.
+Next.js 16 (App Router) with `output: 'export'`, React 19, TypeScript and plain CSS. The only other runtime dependency is `hls.js`, for live streams. CI uses Node 24, which the Capacitor CLI needs.
 
 ```bash
 npm ci
@@ -196,3 +196,7 @@ A build made on Windows writes the router's `__next` prefetch files as folders; 
 ### Licence
 
 This repository has no licence file yet. The content belongs to the sources listed above, each under its own terms.
+
+## Android app
+
+`npm run android` builds the site and copies it into `android/`, then `cd android && ./gradlew assembleDebug`. How the adhan rings with the app closed, and what Google Play asks for: `docs/ANDROID_APP.md`.

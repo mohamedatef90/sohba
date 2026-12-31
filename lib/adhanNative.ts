@@ -1,23 +1,32 @@
 'use client';
 import { registerPlugin } from '@capacitor/core';
-import { instantOf, placeDay, slotsFor } from '@/lib/prayer';
-import { voiceFor, type AdhanPrefs } from '@/lib/adhan';
+import { dateKey, instantOf, slotsFor, getDay } from '@/lib/prayer';
+import { placeDate } from '@/lib/time';
+import { getPlace } from '@/lib/place';
+import { getMethodId } from '@/lib/prefs';
+import { voiceById, type AdhanPrefs } from '@/lib/adhan';
+import { isNative } from '@/lib/phone';
 
-/** one alarm the phone should ring, as an absolute instant */
-export type NativeEvent = {
-  at: number;
-  kind: 'adhan' | 'remind';
-  prayer: string;
+/** what the phone keeps: the times are worked out here only, never natively */
+export type AdhanPlan = {
+  /** [instant in ms, prayer], in order */
+  adhans: [number, string][];
+  /** minutes before each adhan for the reminder; 0 = none */
+  offset: number;
   voice: string;
   voiceName: string;
-  minutes: number;
+  fajr: string;
+  fajrName: string;
 };
 
 export type NativeStatus = {
   notifications: boolean;
   exactAlarms: boolean;
   batteryOptimised: boolean;
-  scheduled: number;
+  /** alarms the system is holding now */
+  armed: number;
+  /** the last adhan the phone knows about, 0 for none */
+  until: number;
   sdk: number;
   brand: string;
   model: string;
@@ -25,7 +34,8 @@ export type NativeStatus = {
 
 type SohbaAdhan = {
   status(): Promise<NativeStatus>;
-  schedule(o: { events: NativeEvent[] }): Promise<{ armed: number; exactAlarms: boolean }>;
+  schedule(plan: AdhanPlan): Promise<{ armed: number }>;
+  rearm(): Promise<{ armed: number }>;
   cancelAll(): Promise<void>;
   requestNotifications(): Promise<{ granted: boolean }>;
   openSettings(o: { which: string }): Promise<void>;
@@ -35,56 +45,73 @@ type SohbaAdhan = {
 
 let cached: SohbaAdhan | null = null;
 
-/** true only inside the Android app, where the native side exists */
-export function isNative() {
-  if (typeof window === 'undefined') return false;
-  const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
-  return Boolean(cap?.isNativePlatform?.());
-}
-
 export function native(): SohbaAdhan | null {
   if (!isNative()) return null;
   cached = cached ?? registerPlugin<SohbaAdhan>('SohbaAdhan');
   return cached;
 }
 
+/** a year and a month: the app can stay closed that long and the adhan goes on */
+export const PLAN_DAYS = 400;
+
 /**
- * The next `days` days of adhans and reminders, as absolute instants.
- *
- * Absolute on purpose: the device's own timezone and any clock change leave
- * these alone, so a stored alarm is still the right moment after a reboot.
+ * Absolute instants on purpose: the device's own timezone and any clock change
+ * leave these alone, so a stored adhan is still the right moment after a reboot.
  */
-export function buildEvents(now: Date, prefs: AdhanPrefs, days = 10): NativeEvent[] {
-  const t = now.getTime();
-  const out: NativeEvent[] = [];
-  for (let i = 0; i <= days; i += 1) {
-    const day = placeDay(now, i);
+export function buildPlan(now: Date, prefs: AdhanPrefs, days = PLAN_DAYS): AdhanPlan {
+  const { tz } = getPlace();
+  const adhans: [number, string][] = [];
+  // from yesterday: an isha past midnight belongs to the day before
+  for (let i = -1; i < days; i += 1) {
+    const day = getDay(placeDate(now, tz, i));
     if (!day) continue;
     for (const s of slotsFor(day)) {
       const at = instantOf(day, s.at);
-      if (at <= t) continue;
-      const v = voiceFor(s.key, prefs);
-      out.push({ at, kind: 'adhan', prayer: s.key, voice: v.id, voiceName: v.name, minutes: prefs.offset });
-      if (prefs.offset > 0) {
-        const r = at - prefs.offset * 60000;
-        if (r > t) out.push({ at: r, kind: 'remind', prayer: s.key, voice: v.id, voiceName: v.name, minutes: prefs.offset });
-      }
+      if (at > now.getTime()) adhans.push([at, s.key]);
     }
   }
-  return out.sort((a, b) => a.at - b.at).slice(0, 200);
+  adhans.sort((a, b) => a[0] - b[0]);
+  const voice = voiceById(prefs.voice);
+  const fajr = voiceById(prefs.fajr);
+  return { adhans, offset: prefs.offset, voice: voice.id, voiceName: voice.name, fajr: fajr.id, fajrName: fajr.name };
 }
 
-/** hands the phone its alarms, or clears them when the adhan is off */
-export async function syncNative(now: Date, prefs: AdhanPrefs) {
+/** everything the plan is made of: while it is the same, the stored plan stands */
+function planKey(now: Date, prefs: AdhanPrefs) {
+  const p = getPlace();
+  return [dateKey(placeDate(now, p.tz)), p.lat, p.lon, p.tz, getMethodId(), prefs.on, prefs.voice, prefs.fajr, prefs.offset].join('|');
+}
+
+let sent = '';
+let armed = 0;
+
+/** true when the phone itself will sound the adhan; otherwise the page has to */
+export const phoneRings = () => isNative() && armed > 0;
+
+let last: Promise<void> = Promise.resolve();
+
+/** hands the phone its year of adhans, or clears them when the adhan is off.
+    one at a time: an «off» must not be overtaken by the «on» before it */
+export function syncNative(now: Date, prefs: AdhanPrefs) {
+  last = last.then(() => hand(now, prefs));
+  return last;
+}
+
+async function hand(now: Date, prefs: AdhanPrefs) {
   const p = native();
-  if (!p) return null;
+  if (!p) return;
+  const key = planKey(now, prefs);
   try {
     if (!prefs.on) {
-      await p.cancelAll();
-      return { armed: 0, exactAlarms: true };
+      armed = 0;
+      if (key !== sent) await p.cancelAll();
+    } else {
+      // the same plan is only armed again: a permission may have been given since
+      armed = (key === sent ? await p.rearm() : await p.schedule(buildPlan(now, prefs))).armed;
     }
-    return await p.schedule({ events: buildEvents(now, prefs) });
+    sent = key;
   } catch {
-    return null;
+    sent = '';
+    armed = 0;
   }
 }

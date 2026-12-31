@@ -6,14 +6,14 @@ import android.content.Intent
 import android.util.Log
 
 /**
- * The stored alarms are absolute instants, so a reboot or a clock change only
- * needs them armed again; the times themselves do not change.
+ * A reboot drops every alarm, and a clock change moves "now" past or before
+ * some of them. The stored instants are still right: arm from them again.
  */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         Log.i("SohbaAdhan", "re-arming after ${intent.action}")
         try {
-            AdhanScheduler.rearm(context)
+            AdhanScheduler.arm(context)
         } catch (e: Exception) {
             Log.e("SohbaAdhan", "re-arm failed: ${e.message}")
         }

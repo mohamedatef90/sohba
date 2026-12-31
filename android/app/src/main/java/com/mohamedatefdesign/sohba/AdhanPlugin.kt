@@ -1,8 +1,6 @@
 package com.mohamedatefdesign.sohba
 
 import android.Manifest
-import android.app.AlarmManager
-import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -11,7 +9,6 @@ import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
-import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
@@ -19,7 +16,6 @@ import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
-import org.json.JSONArray
 
 /**
  * The bridge between the web app, which works out the prayer times, and
@@ -43,29 +39,31 @@ class AdhanPlugin : Plugin() {
         ret.put("exactAlarms", AdhanScheduler.canScheduleExact(ctx()))
         val pm = ctx().getSystemService(Context.POWER_SERVICE) as PowerManager
         ret.put("batteryOptimised", !pm.isIgnoringBatteryOptimizations(ctx().packageName))
-        ret.put("scheduled", AdhanStore.load(ctx()).length())
+        val adhans = AdhanStore.plan(ctx())?.optJSONArray("adhans")
+        ret.put("armed", AdhanStore.armed(ctx()).length())
+        ret.put("until", AdhanScheduler.lastAt(adhans))
         ret.put("sdk", Build.VERSION.SDK_INT)
         ret.put("brand", Build.MANUFACTURER.lowercase())
         ret.put("model", Build.MODEL)
         call.resolve(ret)
     }
 
-    /** events: [{at, kind, prayer, voice, voiceName, minutes}] */
+    /** {adhans: [[at, prayer]], offset, voice, voiceName, fajr, fajrName}: replaces the plan */
     @PluginMethod
     fun schedule(call: PluginCall) {
-        val events = call.getArray("events") ?: JSArray()
-        val now = System.currentTimeMillis()
-        val armed = AdhanScheduler.schedule(ctx(), JSONArray(events.toString()), now)
-        val ret = JSObject()
-        ret.put("armed", armed)
-        ret.put("exactAlarms", AdhanScheduler.canScheduleExact(ctx()))
-        call.resolve(ret)
+        AdhanStore.savePlan(ctx(), call.data)
+        rearm(call)
+    }
+
+    /** arms from the plan already stored: a permission may have been given since */
+    @PluginMethod
+    fun rearm(call: PluginCall) {
+        call.resolve(JSObject().put("armed", AdhanScheduler.arm(ctx())))
     }
 
     @PluginMethod
     fun cancelAll(call: PluginCall) {
         AdhanScheduler.cancelAll(ctx())
-        AdhanStore.clear(ctx())
         call.resolve()
     }
 
@@ -109,10 +107,6 @@ class AdhanPlugin : Plugin() {
                         Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${ctx().packageName}"))
                     else
                         Intent(Settings.ACTION_SETTINGS)
-                    activity.startActivity(i)
-                }
-                "battery" -> {
-                    val i = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${ctx().packageName}"))
                     activity.startActivity(i)
                 }
                 "batteryList" -> {
@@ -181,7 +175,7 @@ class AdhanPlugin : Plugin() {
         val voiceName = call.getString("voiceName") ?: ""
         val at = System.currentTimeMillis() + seconds * 1000L
         // one alarm on top of the real schedule, never instead of it
-        val armed = AdhanScheduler.armOnce(ctx(), at, call.getString("prayer") ?: "dhuhr", voice, voiceName)
+        val armed = AdhanScheduler.armTest(ctx(), at, call.getString("prayer") ?: "dhuhr", voice, voiceName)
         val ret = JSObject()
         ret.put("armed", if (armed) 1 else 0)
         ret.put("at", at)
@@ -190,8 +184,7 @@ class AdhanPlugin : Plugin() {
 
     @PluginMethod
     fun stop(call: PluginCall) {
-        val i = Intent(ctx(), AdhanService::class.java).setAction(AdhanService.ACTION_STOP)
-        ctx().startService(i)
+        ctx().stopService(Intent(ctx(), AdhanService::class.java))
         call.resolve()
     }
 }

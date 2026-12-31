@@ -2,45 +2,53 @@ package com.mohamedatefdesign.sohba
 
 import android.content.Context
 import org.json.JSONArray
+import org.json.JSONObject
 
 /**
- * The alarms the web app worked out, kept on the device.
+ * The prayer times the web app worked out, kept on the device: about a year of
+ * them, as absolute instants, so nothing here needs the prayer maths or the
+ * timezone. Only the next few days are ever armed (see AdhanScheduler).
  *
- * The times are absolute instants, so nothing here needs to know the prayer
- * maths or the timezone: re-arming them after a reboot gives the same moment.
+ * Device-protected storage: a phone that restarts at night can still sound fajr
+ * before anyone unlocks it. It holds prayer times and a voice, nothing private.
  */
 object AdhanStore {
     private const val PREFS = "sohba_adhan"
-    private const val KEY = "events"
+    private const val PLAN = "plan"
+    private const val ARMED = "armed"
+    private const val WARNED = "warned"
 
-    private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) =
+        ctx.createDeviceProtectedStorageContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    fun save(ctx: Context, events: JSONArray) {
-        prefs(ctx).edit().putString(KEY, events.toString()).apply()
+    /** {adhans: [[at, prayer]], offset, voice, voiceName, fajr, fajrName} */
+    fun savePlan(ctx: Context, plan: JSONObject) {
+        prefs(ctx).edit().putString(PLAN, plan.toString()).remove(WARNED).apply()
     }
 
-    fun load(ctx: Context): JSONArray {
-        val raw = prefs(ctx).getString(KEY, null) ?: return JSONArray()
-        return try {
-            JSONArray(raw)
-        } catch (e: Exception) {
-            JSONArray()
-        }
+    fun plan(ctx: Context): JSONObject? = try {
+        prefs(ctx).getString(PLAN, null)?.let { JSONObject(it) }
+    } catch (e: Exception) {
+        null
     }
 
-    /** drops what has already sounded, and returns what is left */
-    fun prune(ctx: Context, now: Long): JSONArray {
-        val all = load(ctx)
-        val keep = JSONArray()
-        for (i in 0 until all.length()) {
-            val e = all.optJSONObject(i) ?: continue
-            if (e.optLong("at") > now - 60_000L) keep.put(e)
-        }
-        save(ctx, keep)
-        return keep
+    fun clearPlan(ctx: Context) = prefs(ctx).edit().remove(PLAN).remove(WARNED).apply()
+
+    /** what the system is holding now: [[at, kind]] */
+    fun saveArmed(ctx: Context, armed: JSONArray) =
+        prefs(ctx).edit().putString(ARMED, armed.toString()).apply()
+
+    fun armed(ctx: Context): JSONArray = try {
+        JSONArray(prefs(ctx).getString(ARMED, null) ?: "[]")
+    } catch (e: Exception) {
+        JSONArray()
     }
 
-    fun clear(ctx: Context) {
-        prefs(ctx).edit().remove(KEY).apply()
+    /** true once for each plan */
+    fun firstWarning(ctx: Context): Boolean {
+        val p = prefs(ctx)
+        if (p.getBoolean(WARNED, false)) return false
+        p.edit().putBoolean(WARNED, true).apply()
+        return true
     }
 }
