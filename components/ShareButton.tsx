@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { APP } from '@/lib/config';
 import { sharedText } from '@/lib/shareImage';
+import { phone, phoneFile } from '@/lib/phone';
 import BottomSheet from './BottomSheet';
 import { arNum } from './Count';
 import { drawShare, lookOf, type Look } from './drawShare';
@@ -40,15 +41,29 @@ function Sheet({ text, source, count, look, onClose }: Words & { look: Look; onC
   }, [text, source, count]);
 
   const ready = typeof state === 'object' ? state : null;
-  const canFiles = !!ready && typeof navigator.canShare === 'function' && navigator.canShare({ files: ready.files });
-  const canText = typeof navigator.share === 'function';
+  const app = phone();
+  const canFiles = !!ready && (!!app || typeof navigator.canShare === 'function' && navigator.canShare({ files: ready.files }));
+  const canText = !!app || typeof navigator.share === 'function';
 
   const share = (data: ShareData) => {
     setSaid('');
+    if (app) {
+      const sent = data.files ? Promise.all(data.files.map(phoneFile)).then((files) => app.share({ files })) : app.share({ text: data.text ?? '' });
+      sent.catch(() => setSaid('المشاركة ما نفعتش. جرّب التنزيل أو نسخ النص.'));
+      return;
+    }
     // no await before this call: Safari needs it inside the tap
     navigator.share(data).catch((e) => { if (!cancelled(e)) setSaid('المشاركة ما نفعتش. جرّب التنزيل أو نسخ النص.'); });
   };
   const download = () => {
+    if (app) {
+      // one «save as» after the other: closing one stops the rest
+      void (async () => {
+        for (const f of ready!.files) if (!(await app.save(await phoneFile(f))).saved) return;
+        setSaid('اتحفظ.');
+      })().catch(() => setSaid('الحفظ ما نفعش. جرّب المشاركة.'));
+      return;
+    }
     for (const [i, url] of ready!.urls.entries()) {
       const a = document.createElement('a');
       a.href = url;
@@ -59,7 +74,7 @@ function Sheet({ text, source, count, look, onClose }: Words & { look: Look; onC
   const copy = () => {
     Promise.resolve()
       .then(() => navigator.clipboard.writeText(all))
-      .then(() => setSaid('اتنسخ النص.'), () => setSaid('النسخ ما نفعش على المتصفح ده.'));
+      .then(() => setSaid('اتنسخ النص.'), () => setSaid('النسخ ما نفعش.'));
   };
 
   return (
@@ -71,7 +86,7 @@ function Sheet({ text, source, count, look, onClose }: Words & { look: Look; onC
         {ready ? (
           <div className="share-shots">
             {ready.urls.map((url, i) => (
-              <a key={url} href={url} download={ready.files[i].name}>
+              <a key={url} href={app ? undefined : url} download={ready.files[i].name}>
                 <img src={url} alt={ready.urls.length > 1 ? `صورة ${arNum(i + 1)} من ${arNum(ready.urls.length)}` : 'صورة المشاركة'} />
               </a>
             ))}

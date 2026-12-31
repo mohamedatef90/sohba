@@ -32,6 +32,15 @@ export function methodLabel(tz: string): string {
   return 'رابطة العالم الإسلامي';
 }
 
+/** The convention with the numbers it runs on, for the line under the times.
+ *  A name alone asks him to trust it; the angles let him check it. */
+export function methodDetail(tz: string): string {
+  const m = methodById(getMethodId(), tz);
+  const name = methodLabel(tz);
+  if (m.isha > 0) return `${name} · ${m.fajr}° / ${m.isha}°`;
+  return `${name} · ${m.fajr}° · العشاء بعد المغرب ${m.maghribMinutes} دقيقة${m.ramadanMinutes ? `، و${m.ramadanMinutes} في رمضان` : ''}`;
+}
+
 /** The convention actually used: the person's choice, or the one its city implies. */
 export function methodById(id: string, tz: string): Method {
   switch (id) {
@@ -85,7 +94,10 @@ function sunPosition(jd: number) {
   const l = fixAngle(q + 1.915 * Math.sin(g * DEG) + 0.02 * Math.sin(2 * g * DEG));
   const e = 23.439 - 0.00000036 * d;
   const ra = (Math.atan2(Math.cos(e * DEG) * Math.sin(l * DEG), Math.cos(l * DEG)) / DEG) / 15;
-  const eqt = q / 15 - fixHour(ra);
+  // minutes, never hours. q and ra each start over near the march equinox, not on
+  // the same day: between the two the difference is a whole day off
+  const gap = q / 15 - fixHour(ra);
+  const eqt = gap > 12 ? gap - 24 : gap < -12 ? gap + 24 : gap;
   const decl = Math.asin(Math.sin(e * DEG) * Math.sin(l * DEG)) / DEG;
   return { decl, eqt };
 }

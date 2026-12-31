@@ -13,6 +13,7 @@ import PrayerStrip from './PrayerStrip';
 import SkyPrayerCard from './SkyPrayerCard';
 import WirdCard from './WirdCard';
 import WorshipCard from './mine/WorshipCard';
+import HomeNotices from './HomeNotices';
 import { placeLabel } from '@/lib/place';
 import { useName } from '@/lib/prefs';
 
@@ -44,6 +45,8 @@ function HomeDesk({ ticker }: { ticker: TickerItem[] }) {
           <Link className="desk-avatar" href="/settings" aria-label="الإعدادات">{name.trim() ? name.trim()[0] : 'م'}</Link>
         </div>
       </header>
+
+      <HomeNotices />
 
       <div className="desk-b-grid">
         <div className="desk-b-col desk-b-col-main">
@@ -77,6 +80,7 @@ function HomeMobile({ ticker }: { ticker: TickerItem[] }) {
         accessory={<Link className="mock-avatar" href="/settings" aria-label="الإعدادات">{name.trim() ? name.trim()[0] : 'م'}</Link>}
       />
 
+      <HomeNotices />
       <SkyPrayerCard now={now} />
       <PrayerStrip now={now} />
       <NowCards now={now} />

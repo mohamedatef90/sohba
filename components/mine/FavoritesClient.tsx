@@ -151,10 +151,13 @@ function Body() {
       <Alert text={error} />
       {removed ? <Undo label="اتشال من المفضلة." onUndo={undo} /> : null}
       {items.length ? null : (
-        <p className="set-card my-glass my-empty">
-          لسه مفيش حاجة هنا. دوس على القلب جنب أي ذكر أو باب أو حديث علشان تلاقيه هنا.
-          {' '}<Link href="/adhkar">الأذكار</Link> · <Link href="/hadith">الحديث</Link>
-        </p>
+        <div className="set-card my-glass my-empty">
+          <p>لسه مفيش حاجة هنا. دوس على القلب جنب أي ذكر أو باب أو حديث علشان تلاقيه هنا.</p>
+          <div className="my-row">
+            <Link className="rd-btn" href="/adhkar">الأذكار</Link>
+            <Link className="rd-btn" href="/hadith">الحديث</Link>
+          </div>
+        </div>
       )}
       {GROUPS.map(([kind, label]) => {
         const rows = items.filter((f) => f.kind === kind);

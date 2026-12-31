@@ -1,12 +1,37 @@
 'use client';
+import { useEffect, useState } from 'react';
 import { APP } from '@/lib/config';
 import { hms, timeLeft } from '@/lib/countdown';
 import { clock, hijriLabel, nextPrayer, placeDay, skyPhase, sunPosition } from '@/lib/prayer';
 import { getPlace, placeLabel } from '@/lib/place';
+import { WEATHER_LABEL, readWeather, refreshWeather, type Weather } from '@/lib/weather';
 
 const DASH = '—:—';
 
 export default function SkyPrayerCard({ now }: { now: Date | null }) {
+  const [weather, setWeather] = useState<Weather | null>(null);
+
+  // the cached answer first, so the card never waits on the network; then a
+  // refresh on mount and whenever he comes back to the app
+  useEffect(() => {
+    setWeather(readWeather());
+    let live = true;
+    refreshWeather().then((w) => {
+      if (live && w) setWeather(w);
+    });
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      refreshWeather(true).then((w) => {
+        if (live && w) setWeather(w);
+      });
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      live = false;
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, []);
+
   const day = now ? placeDay(now) : null;
   const next = now ? nextPrayer(now) : null;
   const phase = now && day ? skyPhase(now, day) : null;
@@ -24,8 +49,9 @@ export default function SkyPrayerCard({ now }: { now: Date | null }) {
   return (
     <section className="hero-sky">
       <div className="hero-sky-top">
-        <div className={`mock-sky sky sky--${phase?.kind ?? 'day'}`}>
+        <div className={`mock-sky sky sky--${phase?.kind ?? 'noon'}${weather ? ` wx-${weather.kind} wx-${weather.day ? 'day' : 'night'}` : ''}`}>
           <div className="sky-photo" aria-hidden="true" />
+          <div className="sky-weather" aria-hidden="true" />
           <div className="sky-haze" aria-hidden="true" />
           <div className="sky-ground" aria-hidden="true" />
           {sun && (
@@ -45,7 +71,10 @@ export default function SkyPrayerCard({ now }: { now: Date | null }) {
           <path className="sky-path" d="M339.5 118.3 Q 175.0 8.0 10.5 118.3" fill="none" stroke="#fff6e2" strokeOpacity="0.05" strokeWidth="1.4" />
         </svg>
         <div className="hero-sky-fade" aria-hidden="true" />
-        <span className="mock-sky-chip">{phase?.label ?? ' '}</span>
+        <span className="mock-sky-chip">
+          {phase?.label ?? ' '}
+          {weather && weather.kind !== 'clear' ? ` · ${WEATHER_LABEL[weather.kind]}` : ''}
+        </span>
         <div className="mock-sky-times">
           <span className="mock-sky-time"><i aria-hidden="true" />الشروق <bdi className="mock-num">{rise?.time ?? DASH}</bdi><span className="mock-mer">{rise?.mer ?? ''}</span></span>
           <span className="mock-sky-time"><i aria-hidden="true" />الغروب <bdi className="mock-num">{set?.time ?? DASH}</bdi><span className="mock-mer">{set?.mer ?? ''}</span></span>

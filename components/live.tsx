@@ -2,7 +2,9 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import channelData from '@/data/channels.json';
 import { IconPause, IconPlay } from './icons';
-import { voiceById } from '@/lib/adhan';
+import { adhanSrc, voiceById } from '@/lib/adhan';
+import { useBack } from '@/lib/back';
+import { phone } from '@/lib/phone';
 
 // `fallback` is a second address for the same station; `relay` marks an item playing it
 export type Channel = { id: string; name: string; sub: string; kind: string; tile: string; stream: string; hls: boolean; fallback?: string; relay?: boolean };
@@ -157,6 +159,8 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
   const [status, setStatus] = useState<Status>('idle');
   const [surahEnd, setSurahEnd] = useState<Recitation | null>(null);
   const [videoWin, setVideoWin] = useState(false);
+  // the floating window can take the whole screen, the way a video does
+  const [full, setFull] = useState(false);
   // a surah read aloud is a queue of ayah files: the label follows the ayah
   // that is sounding, and the speed stays where he set it
   const [recit, setRecit] = useState<Recitation | null>(null);
@@ -346,7 +350,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
     setAdhanName(v.name);
     setAdhanVoice(v.id);
     a.pause();
-    a.src = v.url;
+    a.src = adhanSrc(v);
     setAdhanOn(true);
     setAdhanLoading(true);
     const p = a.play();
@@ -359,7 +363,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
     const a = adhanRef.current;
     if (!a) return;
     const was = a.src;
-    a.src = voiceById('afasy').url;
+    a.src = adhanSrc(voiceById('afasy'));
     a.volume = 0;
     const done = () => {
       a.pause();
@@ -838,6 +842,25 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
   };
   const dragEnd = () => { dragRef.current = null; };
   useEffect(() => { if (!isVideo) setPos(null); }, [isVideo, channelId]);
+
+  // fullscreen: back closes it rather than leaving the screen, and the picture
+  // turns while it is open
+  useBack(full, () => setFull(false));
+  useEffect(() => {
+    if (!full) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setFull(false); };
+    document.addEventListener('keydown', onKey);
+    const app = phone();
+    const so = (screen as unknown as { orientation?: { lock?: (o: string) => Promise<void>; unlock?: () => void } }).orientation;
+    if (app) void app.fullscreen({ on: true }).catch(() => {});
+    else try { so?.lock?.('landscape')?.catch?.(() => {}); } catch { /* the window stays as it is */ }
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      if (app) void app.fullscreen({ on: false }).catch(() => {});
+      else try { so?.unlock?.(); } catch { /* already released */ }
+    };
+  }, [full]);
+  useEffect(() => { if (!isVideo) setFull(false); }, [isVideo]);
   // the picture starts closed: the bar's maximise button opens it, and closing
   // it again leaves the sound running
   useEffect(() => { setVideoWin(false); }, [now?.id]);
@@ -858,7 +881,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
           stream must not be lost because the picture was put away */}
       <div
         ref={boxRef}
-        className={`video-win${isVideo && videoWin ? '' : ' is-off'}${pos ? ' is-moved' : ''}`}
+        className={`video-win${isVideo && videoWin ? '' : ' is-off'}${pos ? ' is-moved' : ''}${full ? ' is-full' : ''}`}
         dir="rtl"
         style={pos ? { top: pos.y, left: pos.x, right: 'auto', bottom: 'auto' } : undefined}
         aria-hidden={!isVideo || !videoWin}
@@ -866,7 +889,10 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
           <div className="video-win-top" onPointerDown={dragStart} onPointerMove={dragMove} onPointerUp={dragEnd} onPointerCancel={dragEnd} style={{ cursor: 'grab', touchAction: 'none' }}>
             <span className="live-badge"><i className="live-dot" aria-hidden="true" />بث مباشر</span>
             <div className="live-overlay-acts">
-              <button className="live-overlay-btn" type="button" onClick={() => setVideoWin(false)} aria-label="صغّر النافذة">▾</button>
+              {isVideo && !full && (
+                <button className="live-overlay-btn" type="button" onClick={() => setFull(true)} aria-label="ملء الشاشة">⛶</button>
+              )}
+              <button className="live-overlay-btn" type="button" onClick={() => (full ? setFull(false) : setVideoWin(false))} aria-label={full ? 'خروج من ملء الشاشة' : 'صغّر النافذة'}>▾</button>
               <button className="live-overlay-btn" type="button" onClick={stop} aria-label="إغلاق البث">✕</button>
             </div>
           </div>

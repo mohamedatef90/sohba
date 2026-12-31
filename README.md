@@ -6,7 +6,9 @@
 
 مصحف، ومواقيت، وأذكار، وحديث، ومتابعة للعبادة، في تطبيق واحد بيشتغل من المتصفح
 
-### [افتح التطبيق](https://mohamedatefdesign.github.io/sohba/)
+### [افتح التطبيق](https://sohba.pxlmint.com/)
+
+<sub>[العنوان القديم](https://mohamedatefdesign.github.io/sohba/) لسه شغال. بياناتك مش بتتنقل لوحدها: صدّر نسخة احتياطية منه واستوردها في الجديد.</sub>
 
 </div>
 
@@ -115,7 +117,7 @@
 - مفيش تفسير ولا ترجمة، لحد ما يتوفر مصدر مرخّص.
 - الأقسام اللي فيها أحكام أو أعداد أو أوقات، زي الرقية والسنن الرواتب وخطوات الحج، موقوفة لحد ما يراجعها متخصص.
 
-لو لقيت غلطة في نص ديني، [افتح issue](https://github.com/mohamedatefdesign/sohba/issues) واكتب مكانها ومصدر التصحيح.
+لو لقيت غلطة في نص ديني، [افتح issue](https://github.com/mohamedatef90/sohba/issues) واكتب مكانها ومصدر التصحيح.
 
 ## المصادر
 
@@ -139,11 +141,11 @@
 
 ## Development
 
-Next.js 16 (App Router) with `output: 'export'`, React 19, TypeScript and plain CSS. The only other runtime dependency is `hls.js`, for live streams. CI uses Node 22.
+Next.js 16 (App Router) with `output: 'export'`, React 19, TypeScript and plain CSS. The only other runtime dependency is `hls.js`, for live streams. CI uses Node 24, which the Capacitor CLI needs.
 
 ```bash
 npm ci
-npm run dev        # http://localhost:3000/sohba/
+npm run dev        # http://localhost:3000/
 npm run typecheck
 npm test           # vitest, runs offline
 npm run build      # static export into out/
@@ -180,8 +182,21 @@ npm run build      # static export into out/
 
 ### Deployment
 
-The site is served by GitHub Pages from the `gh-pages` branch, which holds the contents of `out/`. A build made on Windows writes the router's `__next` prefetch files as folders; they must be flattened to dot-joined names before publishing, or prefetching returns 404.
+One source, two builds. The variable is read at build time ([details](docs/CUSTOM_DOMAIN.md)).
+
+| Address | Host | Build |
+|---|---|---|
+| `sohba.pxlmint.com` | Vercel (`vercel.json`) | `npm run build` |
+| `mohamedatefdesign.github.io/sohba/` | GitHub Pages, `gh-pages` branch holds `out/` | `NEXT_PUBLIC_BASE_PATH=/sohba npm run build` |
+
+`NEXT_PUBLIC_MOVED_TO=https://sohba.pxlmint.com` adds the «we moved» card to the old address. Leave it unset until the new one is live.
+
+A build made on Windows writes the router's `__next` prefetch files as folders; they must be flattened to dot-joined names before publishing, or prefetching returns 404. A Linux build, such as Vercel's, does not need it.
 
 ### Licence
 
 This repository has no licence file yet. The content belongs to the sources listed above, each under its own terms.
+
+## Android app
+
+`npm run android` builds the site and copies it into `android/`, then `cd android && ./gradlew assembleDebug`. How the adhan rings with the app closed, and what Google Play asks for: `docs/ANDROID_APP.md`.

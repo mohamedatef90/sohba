@@ -62,6 +62,7 @@ export const SECTIONS: Section[] = [
   { id: 'dates', name: 'تحويل التاريخ', note: 'من ميلادي لهجري والعكس', Icon: IconDates, href: '/dates', group: 'app', words: ['هجري', 'ميلادي', 'التقويم'] },
   { id: 'radio', name: 'البث الحي', note: 'قنوات مباشرة وإذاعات', Icon: IconRadio, href: '/radio', group: 'media', words: ['راديو', 'إذاعة', 'قنوات', 'مباشر'], quick: true },
   { id: 'sources', name: 'مصادر دينية', note: 'sunnah.com وويكي مصدر وquran.com والشاملة', Icon: IconSources, href: '/sources', group: 'app', words: ['مراجع', 'مواقع'], quick: true },
+  { id: 'adhan', name: 'الأذان والتطبيق مقفول', note: 'إذن الإشعارات والمنبهات على أندرويد', Icon: IconClock, href: '/adhan', group: 'app', words: ['منبه', 'إشعارات', 'أذان', 'بطارية'], under: '/settings' },
   { id: 'settings', name: 'الإعدادات', note: 'المدينة والأذان والخط والمظهر', Icon: IconSettings, href: '/settings', group: 'app', words: ['ضبط', 'ثيم', 'المظهر', 'المدينة', 'الخط'], quick: true },
 ];
 

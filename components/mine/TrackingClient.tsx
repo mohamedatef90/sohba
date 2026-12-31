@@ -1,11 +1,11 @@
 'use client';
 // «عبادتي»: what was ticked, on the place's calendar. counts and nothing more.
 import Link from 'next/link';
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { arNum } from '@/components/Count';
 import { IconCheck } from '@/components/icons';
 import { LIMITS, addDays, cleanLine, dayOf, insertAt, newId, setMosque, type Custom, type Task } from '@/lib/mine/schemas';
-import { HIJRI_TAG, clock } from '@/lib/prayer';
+import { hijriDate, HIJRI_TAG, clock } from '@/lib/prayer';
 import BackupPanel, { BackupReminder } from './Backup';
 import { Alert, MyScreen, Undo } from './common';
 import { ChooseItems, MonthView, WeekCounts, dayName } from './WorshipParts';
@@ -14,6 +14,8 @@ import { sourceOf, timesOf, useWorship } from './worshipData';
 function Body() {
   const { today, tracking, apply, toggle, error, wird } = useWorship();
   const [picked, setPicked] = useState<string | null>(null);
+  // the shell draws the screen twice: a fixed id would give one label two fields
+  const taskId = useId();
   const [name, setName] = useState('');
   const [removed, setRemoved] = useState<{ item: Custom; at: number } | null>(null);
   const top = useRef<HTMLDivElement | null>(null);
@@ -50,7 +52,7 @@ function Body() {
           <h2 aria-live="polite">{day === today ? 'النهاردة' : dayName(day, { weekday: 'long' })}<span>{dayName(day, { day: 'numeric', month: 'long' })}</span></h2>
           <button type="button" className="rd-btn" disabled={day === today} onClick={() => go(addDays(day, 1))}>اليوم اللي بعده</button>
         </div>
-        {times ? <p className="ib-hijri">{times.hijriDay} {times.hijriMonth} {times.hijriYear} · {HIJRI_TAG}</p> : null}
+        {times ? <p className="ib-hijri">{hijriDate(times)} · {HIJRI_TAG}</p> : null}
         <ul className="my-week" aria-label="آخر ٧ أيام">
           {week.map((d) => {
             const x = dayOf(tracking, d, wird(d), today);
@@ -111,9 +113,9 @@ function Body() {
       <ChooseItems tracking={tracking} today={today} apply={apply} />
 
       <form className="adhkar-card my-form" onSubmit={(e) => { e.preventDefault(); add(); }}>
-        <label htmlFor="my-task">ضيف حاجة تتابعها</label>
+        <label htmlFor={taskId}>ضيف حاجة تتابعها</label>
         <div className="my-row">
-          <input id="my-task" className="set-input my-grow" dir="auto" maxLength={LIMITS.name} value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" />
+          <input id={taskId} className="set-input my-grow" dir="auto" maxLength={LIMITS.name} value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" />
           <button type="submit" className="rd-btn is-primary" disabled={!cleanLine(name)}>ضيف</button>
         </div>
       </form>

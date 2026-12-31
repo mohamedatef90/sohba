@@ -9,4 +9,5 @@ export const APP = {
   prayerMethod: 5, // Egyptian General Authority of Survey
 } as const;
 
-export const BASE_PATH = '/sohba';
+// '' at the root, '/sohba' on the old address: set at build time (next.config.mjs)
+export const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? '';

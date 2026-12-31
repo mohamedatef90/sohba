@@ -1,7 +1,10 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { ADHAN_CHOICES, ADHAN_LIMIT, DEFAULT_PREFS, getAdhanPrefs, primeChime, setAdhanPrefs, voiceById, type AdhanPrefs } from '@/lib/adhan';
+import { ADHAN_CHOICES, ADHAN_LIMIT, DEFAULT_PREFS, getAdhanPrefs, minutesText, primeChime, setAdhanPrefs, voiceById, type AdhanPrefs } from '@/lib/adhan';
 import { useLive } from './live';
+import { native } from '@/lib/adhanNative';
+import { useNative } from '@/lib/phone';
+import Link from 'next/link';
 
 const OFFSETS = [0, 5, 10, 15];
 
@@ -14,6 +17,8 @@ export default function AdhanCard({ variant }: { variant: 'desk' | 'mob' }) {
   const [prefs, setPrefs] = useState<AdhanPrefs>(DEFAULT_PREFS);
   const [note, setNote] = useState('');
   const [permission, setPermission] = useState<string>('none');
+  // inside the Android app the adhan really does ring with the app closed
+  const nativeApp = useNative();
 
   useEffect(() => {
     setPrefs(getAdhanPrefs());
@@ -28,6 +33,14 @@ export default function AdhanCard({ variant }: { variant: 'desk' | 'mob' }) {
     live.unlockAdhan();
     primeChime();
     setPrefs(setAdhanPrefs({ on: true }));
+    if (nativeApp) {
+      // the phone asks for its own notification permission, not the browser's
+      setNote('الأذان اتفعّل، وهيرن حتى والتطبيق مقفول.');
+      void native()?.requestNotifications()
+        .then((r) => { if (!r.granted) setNote('الأذان هيرن، بس من غير إذن الإشعارات مش هتلاقي زرار الإيقاف. اسمح بيها من «إعدادات الموبايل».'); })
+        .catch(() => undefined);
+      return;
+    }
     setNote('الصوت اتفتح على الجهاز ده. سيب الصفحة مفتوحة لحد ميعاد الصلاة.');
     if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
       void Notification.requestPermission().then(setPermission);
@@ -117,7 +130,7 @@ export default function AdhanCard({ variant }: { variant: 'desk' | 'mob' }) {
               aria-pressed={prefs.offset === m}
               onClick={() => setPrefs(setAdhanPrefs({ offset: m }))}
             >
-              {m === 0 ? 'بدون' : `${m} دقيقة`}
+              {m === 0 ? 'بدون' : minutesText(m)}
             </button>
           ))}
         </div>
@@ -125,15 +138,26 @@ export default function AdhanCard({ variant }: { variant: 'desk' | 'mob' }) {
 
       <div className="adhan-foot">
         <span className="adhan-note">
-          {note ||
-            (permission === 'granted'
-              ? 'إشعارات المتصفح مسموحة — هيوصلك إشعار برضه طول ما التطبيق مفتوح.'
-              : permission === 'denied'
-                ? 'إشعارات المتصفح مرفوضة — التنبيه هيظهر جوه الصفحة بس.'
-                : 'التنبيه هيظهر جوه الصفحة. إشعارات المتصفح بتتطلب لما تفعّل.')}
-          <br />
-          {ADHAN_LIMIT}
+          {nativeApp ? (
+            note || 'المواعيد محفوظة على الموبايل نفسه، فالأذان بيرن والتطبيق مقفول ومن غير نت.'
+          ) : (
+            <>
+              {note ||
+                (permission === 'granted'
+                  ? 'إشعارات المتصفح مسموحة — هيوصلك إشعار برضه طول ما التطبيق مفتوح.'
+                  : permission === 'denied'
+                    ? 'إشعارات المتصفح مرفوضة — التنبيه هيظهر جوه الصفحة بس.'
+                    : 'التنبيه هيظهر جوه الصفحة. إشعارات المتصفح بتتطلب لما تفعّل.')}
+              <br />
+              {ADHAN_LIMIT}
+            </>
+          )}
         </span>
+        {nativeApp && (
+          <Link className="adhan-btn is-small" href="/adhan/">
+            إعدادات الموبايل
+          </Link>
+        )}
       </div>
     </section>
   );

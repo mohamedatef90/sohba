@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { PAGE_COLOURS, PAGE_COLOUR_KEY, parsePageColour } from '@/lib/pageColour';
 import { BOOT_SCRIPT } from '@/lib/themeBoot';
+import { BASE_PATH } from '@/lib/config';
 
 const css = readFileSync(new URL('../../app/pagecolour.css', import.meta.url), 'utf8');
 
@@ -13,7 +14,7 @@ function boot(stored: string | null) {
     createElement: () => ({}),
   };
   const localStorage = { getItem: (k: string) => (k === PAGE_COLOUR_KEY ? stored : null) };
-  new Function('document', 'localStorage', 'location', BOOT_SCRIPT)(document, localStorage, { pathname: '/sohba/quran/' });
+  new Function('document', 'localStorage', 'location', BOOT_SCRIPT)(document, localStorage, { pathname: `${BASE_PATH}/quran/` });
   return attrs['data-mushaf'];
 }
 
