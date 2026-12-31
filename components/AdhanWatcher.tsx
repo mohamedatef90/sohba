@@ -7,6 +7,7 @@ import { answerBack } from '@/lib/back';
 import { isNative } from '@/lib/phone';
 import { alreadyFired, chime, minutesText, getAdhanPrefs, markFired, notify, voiceFor, type AdhanPrefs } from '@/lib/adhan';
 import { useLive } from './live';
+import { askOnFirstOpen } from '@/lib/locate';
 import { native, phoneRings, syncNative } from '@/lib/adhanNative';
 
 type Banner = { prayer: PrayerKey; title: string; body: string; kind: 'remind' | 'adhan'; phone: boolean };
@@ -52,6 +53,7 @@ export default function AdhanWatcher() {
       if (document.visibilityState === 'visible') hand();
     };
     hand();
+    void askOnFirstOpen();
     window.addEventListener('sohba-adhan', hand);
     document.addEventListener('visibilitychange', onShow);
     const off = [onPlace(hand), onPrefs(hand)];
