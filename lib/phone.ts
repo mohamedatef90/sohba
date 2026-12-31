@@ -1,6 +1,6 @@
 'use client';
 // what the Android app does natively because its WebView does not: sharing,
-// saving a file, printing, filling the screen. see PhonePlugin.kt
+// saving a file, printing, filling the screen, permissions and the location. see PhonePlugin.kt
 import { useSyncExternalStore } from 'react';
 import { registerPlugin } from '@capacitor/core';
 
@@ -9,6 +9,11 @@ type SohbaPhone = {
   save(o: PhoneFile): Promise<{ saved: boolean }>;
   print(o: { name: string; paper: string }): Promise<void>;
   fullscreen(o: { on: boolean }): Promise<void>;
+  /** both questions, one after the other. locationAsked: it was not allowed before */
+  askPermissions(): Promise<{ notifications: boolean; location: boolean; locationAsked: boolean }>;
+  /** asks for the permission itself when it is missing */
+  locate(): Promise<{ state: 'ok'; lat: number; lon: number } | { state: 'denied' | 'off' | 'none'; why?: string }>;
+  openSettings(o: { which: 'location' | 'app' }): Promise<void>;
 };
 type PhoneFile = { name: string; mime: string; data: string };
 
