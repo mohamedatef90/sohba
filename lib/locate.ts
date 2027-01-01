@@ -3,7 +3,7 @@
 // phone is asked directly (PhonePlugin.kt), because the WebView gives one vague
 // error for "location is off", "no signal" and "refused"
 import { useSyncExternalStore } from 'react';
-import { phone } from './phone';
+import { isIOS, phone } from './phone';
 import { getPlace, hasChosen, placeFromCoords, setPlace } from './place';
 
 /** a refusal and a phone with location off are the two he can fix himself */
@@ -18,6 +18,13 @@ export const MISS_TEXT: Record<Miss, string> = {
   late: 'الموقع اتأخر في الرد. جرّب تاني، أو اختار مدينتك من القايمة.',
   unsupported: 'مش قادرين نعرف الموقع من هنا. اختار مدينتك من القايمة.',
 };
+
+/** the same, where the iPhone's own screens are called something else */
+const MISS_IOS: Partial<Record<Miss, string>> = {
+  denied: 'من غير إذن الموقع، هنحسب بمدينة تختارها. افتح إعدادات التطبيق ودوس «الموقع»، أو اختار مدينتك من القايمة.',
+  off: 'خدمات الموقع مقفولة على الآيفون كله. افتحها من الإعدادات ← الخصوصية والأمن ← خدمات الموقع، وارجع هنا. أو اختار مدينتك من القايمة.',
+};
+export const missText = (miss: Miss) => (isIOS() && MISS_IOS[miss]) || MISS_TEXT[miss];
 
 const IDLE: Where = { busy: false, miss: null };
 let now: Where = IDLE;

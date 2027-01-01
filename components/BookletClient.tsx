@@ -7,7 +7,7 @@ import { createPortal } from 'react-dom';
 import { PAPERS, chosenChapters, toggle, type BookletChapter, type Paper } from '@/lib/booklet';
 import { CHAPTER_GROUPS, CHAPTER_LIST } from '@/lib/adhkarChapters';
 import { APP } from '@/lib/config';
-import { phone, useNative } from '@/lib/phone';
+import { phone, useIOS, useNative } from '@/lib/phone';
 import { matches } from '@/lib/search';
 import { Count, FORMS, arNum } from './Count';
 import NavBar from './NavBar';
@@ -79,6 +79,7 @@ const print = (paper: Paper) => {
 function Body({ chapters, source }: { chapters: BookletChapter[]; source: string }) {
   const { chosen, paper } = useChoice();
   const nativeApp = useNative();
+  const ios = useIOS();
   const [q, setQ] = useKeptQuery('booklet');
   const list = chosenChapters(chapters, chosen);
   const found = q.trim() ? CHAPTER_LIST.filter((c) => matches(q, c.name)) : CHAPTER_LIST;
@@ -87,7 +88,7 @@ function Body({ chapters, source }: { chapters: BookletChapter[]; source: string
     <div className="adhkar-wrap">
       <div className="adhkar-card">
         {nativeApp ? null : <p className="bk-how"><b>على iPhone:</b> من Safari دوس «مشاركة» ثم «طباعة»، وبعدين زرار المشاركة اللي فوق المعاينة ثم «حفظ في الملفات».</p>}
-        <p className="bk-how">{nativeApp ? 'دوس' : 'على الكمبيوتر أو أندرويد: دوس'} «اطبع» واختار «حفظ كـ PDF».</p>
+        <p className="bk-how">{ios ? 'دوس «اطبع»، وبعدين زرار المشاركة اللي فوق المعاينة ثم «حفظ في الملفات».' : <>{nativeApp ? 'دوس' : 'على الكمبيوتر أو أندرويد: دوس'} «اطبع» واختار «حفظ كـ PDF».</>}</p>
       </div>
       <SearchField value={q} onChange={setQ} label="دوّر على باب" />
       <div className="adhkar-card bk-pick">

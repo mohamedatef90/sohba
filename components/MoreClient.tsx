@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CHAPTER_LIST, chapterHref } from '@/lib/adhkarChapters';
 import { APP } from '@/lib/config';
+import { useIOS } from '@/lib/phone';
 import { matches } from '@/lib/search';
 import { ALL_SECTIONS, GROUPS, LISTED, SECTIONS, type Section } from '@/lib/sections';
 import { findTopics, topicHref } from '@/lib/topics';
@@ -13,10 +14,12 @@ import Screen from './Screen';
 import SearchField, { useKeptQuery } from './SearchField';
 import { memory, scrolledTo } from './shellScroll';
 
-type Row = Pick<Section, 'href' | 'name' | 'Icon'> & { note?: React.ReactNode; prefetch?: false };
+type Row = Pick<Section, 'href' | 'name' | 'Icon'> & { note?: React.ReactNode; noteIOS?: string; prefetch?: false };
 
 /** a titled list: the inset group on a phone, glass cards on a wide screen */
-export function Rows({ label, rows, phone }: { label: string; rows: Row[]; phone?: boolean }) {
+export function Rows({ label, rows: given, phone }: { label: string; rows: Row[]; phone?: boolean }) {
+  const ios = useIOS();
+  const rows = ios ? given.map((r) => ({ ...r, note: r.noteIOS ?? r.note })) : given;
   if (phone) {
     return (
       <Group label={label} long={rows.length > 5}>

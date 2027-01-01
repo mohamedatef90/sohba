@@ -4,6 +4,7 @@ import channelData from '@/data/channels.json';
 import { IconPause, IconPlay } from './icons';
 import { adhanSrc, voiceById } from '@/lib/adhan';
 import { useBack } from '@/lib/back';
+import { useLockScreen } from '@/lib/lockScreen';
 import { phone } from '@/lib/phone';
 
 // `fallback` is a second address for the same station; `relay` marks an item playing it
@@ -637,6 +638,8 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
       void start();
     }
   }, [attach, pause, playPage, start, status]);
+
+  useLockScreen(now, playing, togglePlay);
 
   const toggle = useCallback(
     (id?: string) => {

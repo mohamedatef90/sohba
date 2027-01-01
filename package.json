@@ -11,12 +11,14 @@
     "postbuild": "node scripts/check-base.mjs",
     "start": "next start",
     "android": "npm run build && node scripts/android-sync.mjs",
+    "ios": "npm run build && node scripts/ios-sync.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.1",
     "@capacitor/core": "^9.2.1",
+    "@capacitor/ios": "^9.2.1",
     "hls.js": "^1.7.5",
     "next": "^16.5.3",
     "react": "19.1.1",

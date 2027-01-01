@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { native, syncNative, type NativeStatus } from '@/lib/adhanNative';
 import { getAdhanPrefs, setAdhanPrefs, voiceFor } from '@/lib/adhan';
-import { useNative } from '@/lib/phone';
+import { useIOS, useNative } from '@/lib/phone';
 import { usePlace } from '@/lib/place';
 import NavBar from './NavBar';
 import Screen from './Screen';
@@ -81,6 +81,13 @@ function Web() {
   );
 }
 
+/** what only the person can change on an iPhone */
+const IOS_STEPS: Step[] = [
+  { title: 'افتح صُحبة كل كام يوم', body: 'الآيفون بيحفظ مواعيد من ٩ لـ١٢ يوم بس. كل ما تفتح التطبيق بتتجدد، وقبل ما تخلص بيوم بيجيلك تنبيه.' },
+  { title: 'الأذان كامل', body: 'صوت الإشعار على الآيفون آخره نص دقيقة. دوس على الإشعار علشان تسمع الأذان كامل.' },
+  { title: 'الوضع الصامت والتركيز', body: 'لو الآيفون صامت، الإشعار بيظهر من غير صوت. ولو بتستخدم «التركيز»، ضيف صُحبة للتطبيقات المسموح بيها: الإعدادات ← التركيز.' },
+];
+
 function Phone() {
   const { tz } = usePlace();
   const [status, setStatus] = useState<NativeStatus | null>(null);
@@ -88,6 +95,7 @@ function Phone() {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const p = native();
+  const ios = useIOS();
 
   // arm first, then ask: he may be back from granting the very permission
   const read = () => {
@@ -116,7 +124,7 @@ function Phone() {
     setBusy(true);
     void p
       ?.test({ seconds: 30, voice: v.id, voiceName: v.name, prayer: 'dhuhr' })
-      .then((r) => setNote(r.armed ? 'الأذان اتظبط. اقفل الشاشة واستنى نص دقيقة.' : 'أندرويد رفض المنبه الدقيق. افتح «المنبهات الدقيقة» الأول.'))
+      .then((r) => setNote(r.armed ? 'الأذان اتظبط. اقفل الشاشة واستنى نص دقيقة.' : ios ? 'اسمح بالإشعارات الأول، وبعدين جرّب تاني.' : 'أندرويد رفض المنبه الدقيق. افتح «المنبهات الدقيقة» الأول.'))
       .catch(() => setNote('الأذان ما اتظبطش. جرّب تاني.'))
       .finally(() => setBusy(false));
   };
@@ -124,7 +132,7 @@ function Phone() {
   if (!status) return <section className="adhan-card" aria-label={TITLE}><p className="adhan-note" role="status">بنشوف إعدادات الموبايل…</p></section>;
 
   const until = status.until ? new Intl.DateTimeFormat('ar-EG', { timeZone: tz, day: 'numeric', month: 'long', year: 'numeric' }).format(status.until) : '';
-  const ready = on && status.armed > 0 && status.notifications;
+  const ready = on && status.armed > 0 && status.notifications && status.sound !== false;
 
   return (
     <section className="adhan-card" aria-label={TITLE}>
@@ -136,13 +144,13 @@ function Phone() {
               ? 'فعّله الأول، وبعدين ظبط اللي تحت.'
               : status.armed > 0
                 ? `المواعيد محفوظة على الموبايل لحد ${until}، وبتتجدد كل ما تفتح التطبيق.`
-                : 'مفيش ولا أذان محجوز. اسمح بالمنبهات الدقيقة.'}
+                : ios ? 'مفيش ولا أذان محجوز. اسمح بالإشعارات.' : 'مفيش ولا أذان محجوز. اسمح بالمنبهات الدقيقة.'}
           </p>
         </div>
         {on ? null : <button className="adhan-btn is-primary" type="button" onClick={() => setAdhanPrefs({ on: true })}>فعّل الأذان</button>}
       </div>
 
-      {row(status.notifications, 'الإشعارات', 'منها بتوقف الأذان، ومنها بيجيلك التنبيه اللي قبله.', {
+      {row(status.notifications && status.sound !== false, 'الإشعارات', !ios ? 'منها بتوقف الأذان، ومنها بيجيلك التنبيه اللي قبله.' : status.sound === false && status.notifications ? 'الإشعارات مسموحة بس صوتها مقفول، فالأذان مش هيتسمع. افتح «الأصوات» من إعدادات الإشعارات.' : 'الأذان على الآيفون بييجي كإشعار بصوت المؤذن، ومن غيرها مش هيرن.', {
         label: status.notifications ? 'الإعدادات' : 'اسمح',
         // refused twice, Android stops asking and answers no by itself: its own screen is the only way
         onClick: status.notifications
@@ -150,13 +158,13 @@ function Phone() {
           : () => void p?.requestNotifications().then((r) => { if (r.granted) read(); else open('notifications')(); }).catch(open('notifications')),
       })}
 
-      {row(status.exactAlarms, 'المنبهات الدقيقة', 'من غيرها الأذان مش هيرن والتطبيق مقفول.', status.exactAlarms ? undefined : { label: 'اسمح', onClick: open('exact') })}
+      {!ios && row(status.exactAlarms, 'المنبهات الدقيقة', 'من غيرها الأذان مش هيرن والتطبيق مقفول.', status.exactAlarms ? undefined : { label: 'اسمح', onClick: open('exact') })}
 
-      {row(!status.batteryOptimised, 'البطارية', 'مش شرط، بس «بدون قيود» بتساعد على الموبايلات اللي بتقفل التطبيقات.', { label: 'افتح', onClick: open('batteryList') })}
+      {!ios && row(!status.batteryOptimised, 'البطارية', 'مش شرط، بس «بدون قيود» بتساعد على الموبايلات اللي بتقفل التطبيقات.', { label: 'افتح', onClick: open('batteryList') })}
 
       <div className="adhan-block">
-        <span className="adhan-label">خطوات {status.brand || 'الموبايل'} نفسه</span>
-        {brandSteps(status.brand).map((s) => (
+        <span className="adhan-label">{ios ? 'على الآيفون' : `خطوات ${status.brand || 'الموبايل'} نفسه`}</span>
+        {(ios ? IOS_STEPS : brandSteps(status.brand)).map((s) => (
           <div key={s.title} className="adhan-step">
             <b>{s.title}</b>
             <p className="adhan-note">{s.body}</p>

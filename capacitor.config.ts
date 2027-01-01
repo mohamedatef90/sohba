@@ -9,6 +9,10 @@ const config: CapacitorConfig = {
   android: {
     allowMixedContent: false,
   },
+  ios: {
+    backgroundColor: '#0b0e08', // the page's own dark, so opening does not flash white
+    handleApplicationNotifications: false, // SohbaKit's AdhanCenter answers them
+  },
 };
 
 export default config;
