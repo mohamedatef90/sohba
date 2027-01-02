@@ -1,0 +1,113 @@
+name: testflight
+
+# Started by hand on main. The upload waits for approval in the "testflight" environment.
+# A push that changes this file only checks the archive: it has no key and uploads nothing.
+# Setup: docs/TESTFLIGHT.md
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/ios]
+    paths: [.github/workflows/testflight.yml]
+
+permissions:
+  contents: read
+
+concurrency: testflight
+
+jobs:
+  # runs npm packages, so it never sees the Apple key
+  archive:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run ios
+      # build 1 was uploaded from the Mac, and Apple refuses a number it has seen
+      - name: Archive without signing
+        working-directory: ios/App
+        run: >-
+          xcodebuild archive -quiet
+          -project App.xcodeproj
+          -scheme App
+          -configuration Release
+          -destination 'generic/platform=iOS'
+          -archivePath "$RUNNER_TEMP/App.xcarchive"
+          CODE_SIGNING_ALLOWED=NO
+          CURRENT_PROJECT_VERSION="$((GITHUB_RUN_NUMBER + 1)).$GITHUB_RUN_ATTEMPT"
+      # export copies the entitlements from the archive's signature, and an unsigned one has none
+      - name: Add the App Group with an ad hoc signature
+        run: |
+          app="$RUNNER_TEMP/App.xcarchive/Products/Applications/App.app"
+          for bundle in "$app/PlugIns/SohbaWidget.appex" "$app"; do
+            codesign --force --sign - --entitlements ios/App/Group.entitlements "$bundle"
+            codesign -d --entitlements - --xml "$bundle" | grep -q group.com.mohamedatefdesign.sohba
+            /usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$bundle/Info.plist"
+          done
+          codesign --verify --deep --strict "$app"
+          tar -czf "$RUNNER_TEMP/archive.tgz" -C "$RUNNER_TEMP" App.xcarchive
+      - uses: actions/upload-artifact@v4
+        with:
+          name: archive
+          path: ${{ runner.temp }}/archive.tgz
+          retention-days: 1
+          overwrite: true
+
+  upload:
+    needs: archive
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: xcode-27
+    timeout-minutes: 30
+    environment: testflight
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: archive
+          path: ${{ runner.temp }}
+      - name: Sign, check and upload
+        env:
+          KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          : "${KEY_P8:?missing}" "${KEY_ID:?missing}" "${ISSUER_ID:?missing}" "${TEAM_ID:?missing}"
+          cd "$RUNNER_TEMP"
+          tar -xzf archive.tgz
+          umask 077
+          trap 'rm -f "$RUNNER_TEMP/key.p8"' EXIT
+          printf '%s\n' "$KEY_P8" > key.p8
+
+          options() {
+            /usr/libexec/PlistBuddy \
+              -c 'Add method string app-store-connect' \
+              -c "Add destination string $1" \
+              -c "Add teamID string $TEAM_ID" \
+              -c 'Add signingStyle string automatic' \
+              -c 'Add manageAppVersionAndBuildNumber bool false' \
+              "$1.plist"
+          }
+          deliver() {
+            options "$1"
+            xcodebuild -exportArchive \
+              -archivePath App.xcarchive \
+              -exportPath "$1" \
+              -exportOptionsPlist "$1.plist" \
+              -allowProvisioningUpdates \
+              -authenticationKeyPath "$RUNNER_TEMP/key.p8" \
+              -authenticationKeyID "$KEY_ID" \
+              -authenticationKeyIssuerID "$ISSUER_ID"
+          }
+
+          deliver export
+          unzip -q export/*.ipa -d ipa
+          for bundle in ipa/Payload/App.app ipa/Payload/App.app/PlugIns/SohbaWidget.appex; do
+            codesign -d --entitlements - --xml "$bundle" | grep -q group.com.mohamedatefdesign.sohba
+          done
+          deliver upload
