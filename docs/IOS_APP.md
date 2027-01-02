@@ -13,6 +13,8 @@ cd ios/SohbaKit && swift test         # اختبارات الـSwift، على ا
 
 فريق التوقيع مش في الريبو.
 
+الـCI (‏job اسمه `ios`) بيشغّل `swift test` وبيبني للمحاكي من غير توقيع. يعني بيأكد إن الكود بيتبني، مش إنه شغال على الموبايل.
+
 - `ios/SohbaKit`: الـSwift اللي مالوش دعوة بـCapacitor، ينفع يتاخد زي ما هو لو الشاشات اتعملت SwiftUI.
 - `ios/App/App`: الشاشة والـplugins. `ios/App/Widget`: الويدجت.
 
