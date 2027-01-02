@@ -25,17 +25,27 @@ public final class AdhanCenter: NSObject, UNUserNotificationCenterDelegate {
         @MainActor func play() { AdhanPlayer.shared.play(voice: voice, voiceName: voiceName, prayer: prayer) }
     }
 
+    // completion handlers, not the async forms: those answer iOS from a background
+    // thread, and after a tap UIKit stops the app for it ("Call must be made on main thread")
+
     /// the app is open: the whole adhan at once, in place of the clip
-    public func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        guard let adhan = Adhan(notification) else { return [.banner, .list, .sound] }
-        await adhan.play()
-        return [.banner, .list]
+    @objc(userNotificationCenter:willPresentNotification:withCompletionHandler:)
+    public func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) {
+        let adhan = Adhan(notification)
+        DispatchQueue.main.async {
+            adhan?.play()
+            done(adhan == nil ? [.banner, .list, .sound] : [.banner, .list])
+        }
     }
 
-    public func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier,
-              let adhan = Adhan(response.notification), Date().timeIntervalSince(adhan.at) < Self.late else { return }
-        await adhan.play()
+    @objc(userNotificationCenter:didReceiveNotificationResponse:withCompletionHandler:)
+    public func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler done: @escaping () -> Void) {
+        let tapped = response.actionIdentifier == UNNotificationDefaultActionIdentifier
+        let adhan = tapped ? Adhan(response.notification) : nil
+        DispatchQueue.main.async {
+            if let adhan, Date().timeIntervalSince(adhan.at) < Self.late { adhan.play() }
+            done()
+        }
     }
 }
 #endif
