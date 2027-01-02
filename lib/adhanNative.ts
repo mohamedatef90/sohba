@@ -1,11 +1,11 @@
 'use client';
-import { registerPlugin } from '@capacitor/core';
+import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { dateKey, instantOf, slotsFor, getDay } from '@/lib/prayer';
 import { placeDate } from '@/lib/time';
 import { getPlace } from '@/lib/place';
 import { getMethodId } from '@/lib/prefs';
-import { voiceById, type AdhanPrefs } from '@/lib/adhan';
-import { isNative } from '@/lib/phone';
+import { getAdhanPrefs, voiceById, type AdhanPrefs } from '@/lib/adhan';
+import { isIOS, isNative } from '@/lib/phone';
 
 /** what the phone keeps: the times are worked out here only, never natively */
 export type AdhanPlan = {
@@ -21,6 +21,8 @@ export type AdhanPlan = {
 
 export type NativeStatus = {
   notifications: boolean;
+  /** iPhone: the notification may make a sound */
+  sound?: boolean;
   exactAlarms: boolean;
   batteryOptimised: boolean;
   /** alarms the system is holding now */
@@ -41,6 +43,10 @@ type SohbaAdhan = {
   openSettings(o: { which: string }): Promise<void>;
   test(o: { seconds: number; voice: string; voiceName: string; prayer?: string }): Promise<{ armed: number; at: number }>;
   stop(): Promise<void>;
+  /** iPhone: what the widget counts down to, with the adhan on or off */
+  times(o: { times: [number, string][]; city: string; tz: string }): Promise<void>;
+  /** iPhone: the whole adhan started (a tap on its notification) or ended */
+  addListener(event: 'adhan', fn: (e: { playing: boolean; prayer: string; voiceName: string }) => void): Promise<PluginListenerHandle>;
 };
 
 let cached: SohbaAdhan | null = null;
@@ -74,6 +80,23 @@ export function buildPlan(now: Date, prefs: AdhanPrefs, days = PLAN_DAYS): Adhan
   const voice = voiceById(prefs.voice);
   const fajr = voiceById(prefs.fajr);
   return { adhans, offset: prefs.offset, voice: voice.id, voiceName: voice.name, fajr: fajr.id, fajrName: fajr.name };
+}
+
+/** the widget shows this many days without the app being opened */
+const WIDGET_DAYS = 60;
+let shown = '';
+
+export async function syncWidget(now: Date) {
+  if (!isIOS()) return;
+  const p = getPlace();
+  const key = [dateKey(placeDate(now, p.tz)), p.lat, p.lon, p.tz, p.label, getMethodId()].join('|');
+  if (key === shown) return;
+  shown = key;
+  try {
+    await native()?.times({ times: buildPlan(now, getAdhanPrefs(), WIDGET_DAYS).adhans, city: p.label, tz: p.tz });
+  } catch {
+    shown = '';
+  }
 }
 
 /** everything the plan is made of: while it is the same, the stored plan stands */

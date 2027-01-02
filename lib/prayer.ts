@@ -308,3 +308,5 @@ export function hijriMonthView(monthNum: number, now: Date) {
     index: found + 1,
   };
 }
+
+export const prayerName = (key: PrayerKey) => PRAYER_NAMES[ORDER.indexOf(key)];

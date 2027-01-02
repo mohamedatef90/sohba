@@ -1,14 +1,14 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { clock, dueAdhanEvents, type PrayerKey } from '@/lib/prayer';
+import { clock, dueAdhanEvents, prayerName, type PrayerKey } from '@/lib/prayer';
 import { loadPlace, subscribe as onPlace } from '@/lib/place';
 import { loadPrefs, subscribe as onPrefs } from '@/lib/prefs';
 import { answerBack } from '@/lib/back';
-import { isNative } from '@/lib/phone';
+import { isIOS, isNative } from '@/lib/phone';
 import { alreadyFired, chime, minutesText, getAdhanPrefs, markFired, notify, voiceFor, type AdhanPrefs } from '@/lib/adhan';
 import { useLive } from './live';
 import { askOnFirstOpen } from '@/lib/locate';
-import { native, phoneRings, syncNative } from '@/lib/adhanNative';
+import { native, phoneRings, syncNative, syncWidget } from '@/lib/adhanNative';
 
 type Banner = { prayer: PrayerKey; title: string; body: string; kind: 'remind' | 'adhan'; phone: boolean };
 
@@ -48,7 +48,10 @@ export default function AdhanWatcher() {
   // the front, and the moment the voice, the city or the method changes
   useEffect(() => {
     if (!isNative()) return;
-    const hand = () => void syncNative(new Date(), getAdhanPrefs());
+    const hand = () => {
+      void syncNative(new Date(), getAdhanPrefs());
+      void syncWidget(new Date());
+    };
     const onShow = () => {
       if (document.visibilityState === 'visible') hand();
     };
@@ -62,6 +65,17 @@ export default function AdhanWatcher() {
       document.removeEventListener('visibilitychange', onShow);
       off.forEach((fn) => fn());
     };
+  }, []);
+
+  // the iPhone plays the whole adhan when its notification is tapped, at any
+  // moment: the banner follows it, because the stop button is there
+  useEffect(() => {
+    if (!isIOS()) return;
+    const on = native()?.addListener('adhan', (e) => {
+      if (e.playing) setBanner({ prayer: e.prayer as PrayerKey, title: `أذان ${prayerName(e.prayer as PrayerKey)}`, body: e.voiceName, kind: 'adhan', phone: true });
+      else setBanner((b) => (b?.kind === 'adhan' && b.phone ? null : b));
+    });
+    return () => { void on?.then((h) => h.remove()); };
   }, []);
 
   // MainActivity asks this before the back button does anything

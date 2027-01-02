@@ -38,3 +38,27 @@ jobs:
       - run: npm run android
       - run: ./gradlew assembleDebug
         working-directory: android
+
+  ios:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: xcodebuild -version
+      - run: swift test
+        working-directory: ios/SohbaKit
+      - run: npm ci
+      - run: npm run ios
+      # for the simulator and unsigned: the team and its profiles are not in the repo
+      - run: >-
+          xcodebuild build -quiet
+          -project App.xcodeproj
+          -scheme App
+          -configuration Debug
+          -destination 'generic/platform=iOS Simulator'
+          CODE_SIGNING_ALLOWED=NO
+        working-directory: ios/App

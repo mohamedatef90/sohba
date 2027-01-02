@@ -1,7 +1,7 @@
 'use client';
 import { useState, type ReactNode } from 'react';
-import { fixLocation, locate, MISS_TEXT, useLocating } from '@/lib/locate';
-import { useNative } from '@/lib/phone';
+import { fixLocation, locate, missText, useLocating } from '@/lib/locate';
+import { useIOS, useNative } from '@/lib/phone';
 import { CITIES, setPlace, usePlace } from '@/lib/place';
 import BottomSheet from './BottomSheet';
 import { IconCheck, IconChevron } from './icons';
@@ -41,13 +41,15 @@ export function Choice({ title, note, extra, on, onPick }: { title: ReactNode; n
 export function LocateNote() {
   const { miss, why } = useLocating();
   const inApp = useNative();
+  // an iPhone app can open its own settings only, never the phone's location switch
+  const ios = useIOS();
   if (!miss) return null;
   return (
     <div className="place-note" role="status">
-      {MISS_TEXT[miss]}
+      {missText(miss)}
       {why ? <small dir="ltr">{why}</small> : null}
       {inApp && (miss === 'off' || miss === 'denied') ? (
-        <button type="button" className="place-btn" onClick={() => fixLocation(miss)}>{miss === 'off' ? 'افتح الموقع' : 'إعدادات التطبيق'}</button>
+        <button type="button" className="place-btn" onClick={() => fixLocation(miss)}>{miss === 'off' && !ios ? 'افتح الموقع' : 'إعدادات التطبيق'}</button>
       ) : null}
     </div>
   );

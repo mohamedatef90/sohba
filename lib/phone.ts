@@ -1,6 +1,7 @@
 'use client';
-// what the Android app does natively because its WebView does not: sharing,
-// saving a file, printing, filling the screen, permissions and the location. see PhonePlugin.kt
+// what the app does natively because its WebView does not: sharing, saving a
+// file, printing, filling the screen, permissions and the location. see
+// PhonePlugin.kt on Android and PhonePlugin.swift on iPhone
 import { useSyncExternalStore } from 'react';
 import { registerPlugin } from '@capacitor/core';
 
@@ -17,16 +18,19 @@ type SohbaPhone = {
 };
 type PhoneFile = { name: string; mime: string; data: string };
 
-/** true only inside the Android app, where the native side exists */
-export function isNative() {
-  if (typeof window === 'undefined') return false;
-  const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
-  return Boolean(cap?.isNativePlatform?.());
-}
+type Cap = { isNativePlatform?: () => boolean; getPlatform?: () => string };
+const cap = () => (typeof window === 'undefined' ? undefined : (window as unknown as { Capacitor?: Cap }).Capacitor);
+
+/** true only inside the Android and iPhone apps, where the native side exists */
+export const isNative = () => Boolean(cap()?.isNativePlatform?.());
+
+/** the iPhone app, for the few places where the two phones differ */
+export const isIOS = () => isNative() && cap()?.getPlatform?.() === 'ios';
 
 const never = () => () => {};
 /** the same answer for a screen: false in the prerendered page and while hydrating */
 export const useNative = () => useSyncExternalStore(never, isNative, () => false);
+export const useIOS = () => useSyncExternalStore(never, isIOS, () => false);
 
 let cached: SohbaPhone | null = null;
 export function phone(): SohbaPhone | null {

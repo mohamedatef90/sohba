@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { ADHAN_CHOICES, ADHAN_LIMIT, DEFAULT_PREFS, getAdhanPrefs, minutesText, primeChime, setAdhanPrefs, voiceById, type AdhanPrefs } from '@/lib/adhan';
 import { useLive } from './live';
 import { native } from '@/lib/adhanNative';
-import { useNative } from '@/lib/phone';
+import { isIOS, useNative } from '@/lib/phone';
 import Link from 'next/link';
 
 const OFFSETS = [0, 5, 10, 15];
@@ -37,7 +37,7 @@ export default function AdhanCard({ variant }: { variant: 'desk' | 'mob' }) {
       // the phone asks for its own notification permission, not the browser's
       setNote('الأذان اتفعّل، وهيرن حتى والتطبيق مقفول.');
       void native()?.requestNotifications()
-        .then((r) => { if (!r.granted) setNote('الأذان هيرن، بس من غير إذن الإشعارات مش هتلاقي زرار الإيقاف. اسمح بيها من «إعدادات الموبايل».'); })
+        .then((r) => { if (!r.granted) setNote(isIOS() ? 'من غير إذن الإشعارات الأذان مش هيرن والتطبيق مقفول. اسمح بيها من «إعدادات الموبايل».' : 'الأذان هيرن، بس من غير إذن الإشعارات مش هتلاقي زرار الإيقاف. اسمح بيها من «إعدادات الموبايل».'); })
         .catch(() => undefined);
       return;
     }
